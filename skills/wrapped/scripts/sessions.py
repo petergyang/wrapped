@@ -220,8 +220,8 @@ class Reader:
                         p = json.loads(line)['payload']
                     except (ValueError, KeyError):
                         return
-                    if p.get('parent_thread_id') or isinstance(p.get('source'), dict):
-                        return  # a subagent or reviewer thread, not you
+                    if p.get('parent_thread_id') or isinstance(p.get('source'), dict) or p.get('source') == 'exec':
+                        return  # a subagent, a reviewer, or a script running codex exec: not you
                     sid, cwd = p.get('id'), p.get('cwd')
                 elif '"turn_context"' in line[:200]:
                     try:

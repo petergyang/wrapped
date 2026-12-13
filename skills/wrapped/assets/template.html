@@ -893,7 +893,7 @@ sentence states a fact, a number or an example.
     const idle = K.idle ? K.idle + (K.idle === 1 ? ' of your skills wasn’t' : ' of your skills weren’t') + ' used' + ((K.idleExamples || []).length ? ', including ' + K.idleExamples.slice(0, 3).map(n => '/' + n).join(', ') : '') + '.' : '';
     add('work', `${lead('The skill you ran the most')}
       <div class="k-wrap"><div class="txt"><h2 class="hl xl" style="white-space:nowrap">/${esc(top[0].name)}</h2>
-        <p class="big-n">${esc(top[0].uses)}<small>sessions used it</small></p><p class="tx">${esc([idle, K.line].filter(Boolean).join(' '))}</p></div>
+        <p class="big-n">${esc(top[0].uses)}<small>times you ran it</small></p><p class="tx">${esc([idle, K.line].filter(Boolean).join(' '))}</p></div>
       <div class="tcard"><div class="tc-in"><div class="tc-top"><span>Skill card</span><span>${esc(LABEL)}</span></div>
         <div class="tc-art"><p class="tc-rank">Most used</p><p class="tc-name">/${esc(top[0].name)}</p></div>
         <div class="tc-stat"><b>${esc(top[0].uses)}</b><span>sessions</span></div>
