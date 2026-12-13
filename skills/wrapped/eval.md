@@ -22,7 +22,7 @@ Answer each check with pass or fail before showing the page. Fix any failure in 
 1. Are people limited to work contacts the sources show, named the way the settings say (first names or none)?
 2. Is everything listed in recipe step 3 left out: family, health, money, legal matters, job searches, confidences, emails, phone numbers, precise places?
 3. In work-only mode, are personal topics left out of themes, moves and flex cards?
-4. Were private project or client names checked with the person before going on a card?
+4. Are private project or client names replaced with plain descriptions, unless they're public or the person approved them?
 
 ## Build
 

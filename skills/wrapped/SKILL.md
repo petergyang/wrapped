@@ -22,20 +22,20 @@ A past month or year works too. On a first run, ask this together with the onboa
 
 Run this when `~/.config/wrapped/config.md` doesn't exist, or when the person asks to change their settings.
 
-1. Run `scripts/sessions.py --detect` to see which coding agents have logs and how far back they go. Then check your own tools: chat history or memory, calendar, email, meeting notes, Slack or Teams, task trackers, docs.
-2. Show one table: **Source | Found | Goes back to | Included**. Include everything you found by default. Mark anything you can't reach as "not connected" and say in a few words how to connect it.
+1. Run `scripts/sessions.py --detect` to see which coding agents have logs and how far back they go. Then check your own tools: chat history or memory, calendar, email, meeting notes, Slack or Teams, task trackers, docs. If you can't read past chats (a coding agent usually can't reach claude.ai or ChatGPT history), list them as not reachable from here; the session logs stand in.
+2. Show one table: **Source | Found | Goes back to | Included**. Fill "Goes back to" for log sources from `--detect`; for connectors write "connected". Include every work source you found by default, and list obvious non-work ones (banking, for example) as off. Mark anything you can't reach as "not connected" and say in a few words how to connect it.
 3. Ask everything in one numbered message:
    1. Month to date or year to date?
    2. Turn any source off, or add one? Anything you can read counts: a notes folder, a journal doc, a Sheet.
    3. What first name should the cards use?
-   4. Work only (default), or work and personal life?
+   4. Work only (default), or work and personal life? In work only, also list the project folders from the logs that look personal (like `family`) and ask which to leave out.
    5. People's names on the cards: first names (default) or none?
-4. If Claude Code keeps logs for only 30 days (`keeps_a_year: false`), say that older months will be missing. Offer to set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`, and change it only on a yes. Mention that `/wrapped` saves a summary of each month it reads, so monthly runs keep the year even without the change.
+4. If Claude Code keeps logs for only 30 days (`keeps_a_year: false`) and its logs don't reach back to the start of the period, say that those months will be missing. Offer to set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`, and change it only on a yes. Mention that `/wrapped` saves a summary of each month it reads, so monthly runs keep the year even without the change.
 5. Save the answers to `~/.config/wrapped/config.md` in the format in [reference.md](reference.md). Show the file path. Later, "stop reading Slack" or `/wrapped settings` edits it.
 
 ## 3. Gather
 
-- **Counts come only from scripts.** Run `scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` when git is a source. Never estimate a count by reading logs yourself. Each run also saves that month's summary, so a later year review still has it after the logs are deleted.
+- **Counts come only from scripts.** Run `scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` when git is a source and `--skip-projects <folders>` for the folders the settings leave out. Never estimate a count by reading logs yourself. Each run also saves that month's summary, so a later year review still has it after the logs are deleted.
 - **For a year, start from saved months.** Read `~/.config/wrapped/history/<YYYY-MM>.json` for any month already wrapped. Reuse its moves, quotes and people, and gather only the gaps. If you can run subagents, give each one a quarter of the gaps to read and have it return facts with dates, not prose.
 - **Read connectors from the settings file,** read-only. Never send, post, accept or change anything. Follow the recipe's budget: titles and snippets first, and open a full item only to confirm something you will write.
 - If a source is empty or fails, say so in one line and keep going.

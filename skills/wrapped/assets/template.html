@@ -367,13 +367,16 @@ sentence states a fact, a number or an example.
    - quote: {text, by, when, line}: something they actually said or typed, under 20 words, that
      sums up how they work. line explains why it's typical.
    - signature: {title, count, line}: the move they made over and over, with a count.
-   - hill: {title, line}: a strong opinion they kept defending, with evidence.
+   - hill: {title, line}: a strong opinion they kept defending, with evidence. Meeting summaries
+     often don't say who said what: credit a view to the person only when the source says it was theirs.
    - promotion: {title, line}: a funny but fair suggested job title, 2 to 4 words.
    - moves: up to 4 {month, title, line}: the biggest things they did, in order. For a year,
      month is "Feb"; for a month, it is the day ("Dec 3").
    - skills: {top: up to 5 {name, uses}, idle, idleExamples, line} or null. The page writes the
      "N of your skills weren't used" sentence from idle, so line adds one other fact.
-   - partner: {name, line}: the person they worked with most, and what they did together.
+   - partner: {name, line}: the person they worked with most, and what they did together. Base "most"
+     on something you counted (shared meetings, email threads, sessions about their project), and
+     put that evidence in line.
    - awards: up to 3 {name, award}: people from the period, each with a warm, specific award
      ("Most likely to turn a call into a plan"). Use only people the sources show they worked with.
    - flex: 2 or 3 cards picked for THIS person, from whatever tools and connectors they have.
@@ -403,8 +406,8 @@ sentence states a fact, a number or an example.
    relationships, health, money or salaries, legal matters, job searches or layoffs, anything
    someone said in confidence, emails, phone numbers, or places smaller than a city.
 
-4. BUILD. Copy this page exactly, change only the JSON inside wrap-data, and publish it as the
-   person's own page. Do not redesign or edit the code.
+4. BUILD. Copy this page exactly and change only the JSON inside wrap-data. That copy is the
+   person's own page; publish or share it only if they say so. Do not redesign or edit the code.
 
 5. CHECK. In the chat, list every person's name you used and show the "unnoticed" card and the
    letter. Ask what to cut or change before they share anything.

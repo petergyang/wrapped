@@ -6,13 +6,16 @@ read-only, and prints one JSON summary. Nothing leaves the machine.
 
 Every run also saves a small summary of each month it reads to ~/.config/wrapped/history/sessions/,
 so a month stays countable after the agent deletes its logs (Claude Code deletes them after
-30 days by default). Saved months hold counts, project folder names, skill names and short
-phrases (6 words or fewer) you typed 3+ times. Never full prompts.
+30 days by default). Saved months are split by project folder and hold counts, folder names,
+skill names, model names, random session IDs and short phrases (2 to 6 words) you typed 3+ times.
+Never full prompts.
 
   sessions.py --detect                 what is on this computer, and how far back it goes
   sessions.py --period 2026-12         one month (month to date if it is this month)
   sessions.py --period 2026            one year (year to date if it is this year)
   sessions.py --period 2026 --git      also count your git commits in the repos you worked in
+  sessions.py --period 2026 --skip-projects family,taxes
+                                       leave personal folders out (work-only mode)
 """
 import argparse, calendar, collections, datetime as dt, glob, json, os, re, subprocess, sys
 
@@ -40,20 +43,20 @@ def local(ts):
 
 def phrase(text):
     t = re.sub(r'[^\w\s\'’-]', ' ', text.lower()).split()
-    return ' '.join(t) if 0 < len(t) <= 6 else None
+    return ' '.join(t) if 2 <= len(t) <= 6 else None
 
 
 # ---------------------------------------------------------------- one month's bucket
 def new_bucket():
     return {'prompts': 0, 'sessions': set(), 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
             'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
-            'project_days': collections.defaultdict(set), 'models': collections.Counter(),
+            'models': collections.defaultdict(set),
             'phrases': collections.Counter(), 'session_prompts': collections.Counter(), 'session_info': {}}
 
 
 class Reader:
-    def __init__(self, start, end):
-        self.start, self.end = start, end
+    def __init__(self, start, end, skip=()):
+        self.start, self.end, self.skip = start, end, set(skip)
         self.b = collections.defaultdict(new_bucket)
         self.seen = set()
         self.first = None
@@ -65,12 +68,12 @@ class Reader:
     def prompt(self, agent, sid, t, text, cwd):
         if not self.inside(t) or (cwd or '').startswith(TEMP_DIRS):
             return
-        project = os.path.basename((cwd or '').rstrip('/')) or None
+        project = proj(cwd)
         key = (agent, sid, t.isoformat())
         if key in self.seen:
             return
         self.seen.add(key)
-        b = self.b[t.strftime('%Y-%m')]
+        b = self.b[(t.strftime('%Y-%m'), project)]
         day = t.strftime('%Y-%m-%d')
         b['prompts'] += 1
         b['sessions'].add(agent + ':' + sid)
@@ -78,9 +81,6 @@ class Reader:
         b['hours'][t.hour] += 1
         b['weekdays'][t.weekday()] += 1
         b['agents'][agent] += 1
-        if project:
-            b['projects'][project] += 1
-            b['project_days'][project].add(day)
         p = phrase(text) if text and not text.startswith('[') else None
         if p:
             b['phrases'][p] += 1
@@ -88,16 +88,16 @@ class Reader:
         b['session_prompts'][s] += 1
         info = b['session_info'].setdefault(s, {'project': project, 'agent': agent, 'start': t, 'end': t})
         info['start'], info['end'] = min(info['start'], t), max(info['end'], t)
-        if text and not text.startswith('[') and (self.first is None or t < self.first[0]):
+        if text and not text.startswith('[') and project not in self.skip and (self.first is None or t < self.first[0]):
             self.first = (t, text.strip()[:160], agent)
 
-    def skill(self, t, name):
-        if self.inside(t) and name:
-            self.b[t.strftime('%Y-%m')]['skills'][name.strip().lstrip('/')] += 1
+    def skill(self, t, name, cwd):
+        if self.inside(t) and name and not (cwd or '').startswith(TEMP_DIRS):
+            self.b[(t.strftime('%Y-%m'), proj(cwd))]['skills'][name.strip().lstrip('/')] += 1
 
-    def model(self, t, name):
-        if self.inside(t) and name and not name.startswith('<'):
-            self.b[t.strftime('%Y-%m')]['models'][name] += 1
+    def model(self, t, name, cwd, sid):
+        if self.inside(t) and name and not name.startswith('<') and not (cwd or '').startswith(TEMP_DIRS):
+            self.b[(t.strftime('%Y-%m'), proj(cwd))]['models'][name].add(sid)
 
     # ------------------------------------------------------------ Claude Code
     def claude(self):
@@ -145,7 +145,7 @@ class Reader:
             name = m.group(1)
             if name.split(':')[-1] in BUILTIN_CMDS:
                 return
-            self.skill(t, name)
+            self.skill(t, name, d.get('cwd'))
             args = re.search(r'<command-args>(.*?)</command-args>', text, re.S)
             text = '/' + name + (' ' + args.group(1).strip() if args and args.group(1).strip() else '')
         elif text.startswith('<') or text.startswith('Caveat:') or text.startswith('[Request interrupted'):
@@ -165,13 +165,13 @@ class Reader:
         mid = msg.get('id')
         if mid and ('m', mid) not in self.seen:
             self.seen.add(('m', mid))
-            self.model(t, msg.get('model'))
+            self.model(t, msg.get('model'), d.get('cwd'), 'cc:' + str(d.get('sessionId')))
         for x in msg.get('content') or []:
             if isinstance(x, dict) and x.get('type') == 'tool_use' and x.get('name') == 'Skill':
                 key = ('s', x.get('id'))
                 if key not in self.seen:
                     self.seen.add(key)
-                    self.skill(t, (x.get('input') or {}).get('skill'))
+                    self.skill(t, (x.get('input') or {}).get('skill'), d.get('cwd'))
 
     # ------------------------------------------------------------ Codex
     def codex(self):
@@ -227,7 +227,7 @@ class Reader:
                     try:
                         p = json.loads(line)['payload']
                         model, cwd = p.get('model') or model, p.get('cwd') or cwd
-                        self.model(local(json.loads(line).get('timestamp', '')), model)
+                        self.model(local(json.loads(line).get('timestamp', '')), model, cwd, 'cx:' + str(sid))
                     except (ValueError, KeyError):
                         pass
                 elif '"role":"user"' in line and '"response_item"' in line[:200] and len(line) < 400000:
@@ -240,7 +240,7 @@ class Reader:
                     t = local(d.get('timestamp', ''))
                     if text.startswith('<skill>'):
                         m = re.search(r'<name>([^<]+)</name>', text)
-                        self.skill(t, m and m.group(1))
+                        self.skill(t, m and m.group(1), cwd)
                         continue
                     if text.startswith('# Files mentioned by the user'):
                         m = re.search(r'## My request for Codex:\s*(.*)', text, re.S)
@@ -254,6 +254,16 @@ class Reader:
 
 
 # ---------------------------------------------------------------- saving and merging months
+def proj(cwd):
+    return os.path.basename((cwd or '').rstrip('/')) or '(none)'
+
+
+def freeze_month(buckets):
+    """One month as plain JSON, split by project folder so a run can leave folders out."""
+    ps = {p: freeze(b) for p, b in buckets.items()}
+    return {'v': 2, 'prompts': sum(x['prompts'] for x in ps.values()), 'projects': ps}
+
+
 def freeze(b):
     """A bucket as plain JSON, keeping only what is safe to keep."""
     sess = sorted(b['session_prompts'].items(), key=lambda kv: -kv[1])
@@ -263,10 +273,9 @@ def freeze(b):
         i = b['session_info'][s]
         longest = {'prompts': n, 'agent': i['agent'], 'project': i['project'], 'date': i['start'].strftime('%Y-%m-%d'),
                    'days_open': (i['end'].date() - i['start'].date()).days + 1}
-    return {'prompts': b['prompts'], 'sessions': len(b['sessions']), 'days': dict(b['days']), 'hours': b['hours'],
+    return {'prompts': b['prompts'], 'sessions': sorted(b['sessions']), 'days': dict(b['days']), 'hours': b['hours'],
             'weekdays': b['weekdays'], 'agents': dict(b['agents']), 'skills': dict(b['skills']),
-            'projects': {k: {'prompts': v, 'days': len(b['project_days'][k])} for k, v in b['projects'].items()},
-            'models': dict(b['models']), 'phrases': {k: v for k, v in b['phrases'].items() if v >= 3},
+            'models': {k: sorted(v) for k, v in b['models'].items()}, 'phrases': {k: v for k, v in b['phrases'].items() if v >= 3},
             'longest_session': longest}
 
 
@@ -280,7 +289,7 @@ def load_snap(month):
 
 def save_snap(month, fb):
     old = load_snap(month)
-    if old and old.get('prompts', 0) > fb['prompts']:
+    if old and old.get('v') == fb.get('v') and old.get('prompts', 0) > fb['prompts']:
         return 'kept'  # an earlier read saw more of this month than is left on disk
     os.makedirs(SNAP_DIR, exist_ok=True)
     fb = dict(fb, saved=dt.datetime.now().astimezone().isoformat(timespec='seconds'))
@@ -296,28 +305,50 @@ def months_between(start, end):
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 
-def combine(months):
+def combine(months, skip=()):
     tot = {'prompts': 0, 'sessions': 0, 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
            'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
-           'project_days': collections.Counter(), 'models': collections.Counter(), 'phrases': collections.Counter(),
-           'longest': None}
-    for fb in months.values():
+           'project_days': collections.Counter(), 'models': collections.defaultdict(set), 'phrases': collections.Counter(),
+           'longest': None, 'old_format': [], 'session_ids': set()}
+    for mo, month in months.items():
+        if month.get('v') != 2:
+            tot['old_format'].append(mo)
+            month = {'projects': {'(all)': month}}
+        for name, fb in month['projects'].items():
+            if name in skip:
+                continue
+            add_bucket(tot, name, fb)
+    return tot
+
+
+def add_bucket(tot, name, fb):
+    if True:
         tot['prompts'] += fb['prompts']
-        tot['sessions'] += fb['sessions']
+        if isinstance(fb['sessions'], list):  # a session that moved between folders counts once
+            new = set(fb['sessions']) - tot['session_ids']
+            tot['session_ids'] |= new
+            tot['sessions'] += len(new)
+        else:
+            tot['sessions'] += fb['sessions']
         tot['days'].update(fb['days'])
         for i in range(24):
             tot['hours'][i] += fb['hours'][i]
         for i in range(7):
             tot['weekdays'][i] += fb['weekdays'][i]
-        for k in ('agents', 'skills', 'models', 'phrases'):
+        for k in ('agents', 'skills', 'phrases'):
             tot[k].update(fb[k])
-        for k, v in fb['projects'].items():
-            tot['projects'][k] += v['prompts']
-            tot['project_days'][k] += v['days']
+        for k, v in (fb.get('models') or {}).items():
+            tot['models'][k].update(v if isinstance(v, list) else [])
+        if 'projects' in fb:  # old single-bucket format
+            for k, v in fb['projects'].items():
+                tot['projects'][k] += v['prompts']
+                tot['project_days'][k] += v['days']
+        else:
+            tot['projects'][name] += fb['prompts']
+            tot['project_days'][name] += len(fb['days'])
         ls = fb.get('longest_session')
         if ls and (not tot['longest'] or ls['prompts'] > tot['longest']['prompts']):
             tot['longest'] = ls
-    return tot
 
 
 def streak(days):
@@ -410,7 +441,8 @@ def detect():
         out['claude_code'] = {'sessions': len(cc), 'oldest': dt.date.fromtimestamp(times[0]).isoformat(),
                               'newest': dt.date.fromtimestamp(times[-1]).isoformat(),
                               'cleanupPeriodDays': keep if keep is not None else '30 (default)',
-                              'keeps_a_year': bool(keep and keep >= 366)}
+                              'keeps_a_year': bool(keep and keep >= 366),
+                              'days_of_logs': (dt.date.today() - dt.date.fromtimestamp(times[0])).days}
     cx = glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True) + \
         glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
     if cx:
@@ -427,30 +459,35 @@ def main():
     ap.add_argument('--detect', action='store_true', help='list what is on this computer')
     ap.add_argument('--git', action='store_true', help='count your git commits too')
     ap.add_argument('--no-save', action='store_true', help="don't save month summaries")
+    ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out (e.g. personal folders in work-only mode)')
     a = ap.parse_args()
     if a.detect:
         print(json.dumps(detect(), indent=1))
         return
     now = dt.datetime.now().astimezone()
     kind, start, end, label = parse_period(a.period, now)
-    r = Reader(start, end)
+    skip = [x.strip() for x in a.skip_projects.split(',') if x.strip()]
+    r = Reader(start, end, skip)
     src = {'claude_code': r.claude(), 'codex': r.codex()}
 
     months, used = {}, {}
     for mo in months_between(start, end):
-        live = freeze(r.b[mo]) if mo in r.b else None
+        mine = {p: b for (m, p), b in r.b.items() if m == mo}
+        live = freeze_month(mine) if mine else None
         snap = load_snap(mo)
         if live and not a.no_save:
             save_snap(mo, live)
-        if snap and (not live or snap['prompts'] > live['prompts']):
+        if snap and (not live or (snap.get('v') == live['v'] and snap['prompts'] > live['prompts'])):
             months[mo], used[mo] = snap, 'saved summary (logs since deleted)'
         elif live:
             months[mo], used[mo] = live, 'logs'
-    t = combine(months)
+    t = combine(months, skip)
+    if t['old_format'] and skip:
+        r.notes.append('Saved summaries for %s predate folder filtering, so skipped folders are still counted there.' % ', '.join(t['old_format']))
     days = t['days']
     busiest = max(days.items(), key=lambda kv: kv[1]) if days else None
     hmax = max(t['hours']) or 1
-    span = (end.date() - start.date()).days + (0 if end.time() == dt.time(0, tzinfo=end.tzinfo) else 1)
+    span = (end.date() - start.date()).days + (0 if (end.hour, end.minute, end.second, end.microsecond) == (0, 0, 0, 0) else 1)
     res = {
         'period': {'kind': kind, 'label': label, 'start': start.date().isoformat(),
                    'end': (end - dt.timedelta(seconds=1)).date().isoformat(), 'to_date': end < (
@@ -465,14 +502,16 @@ def main():
         'hours_0_to_100': [round(h / hmax * 100) for h in t['hours']],
         'peak_hour': t['hours'].index(max(t['hours'])) if t['prompts'] else None,
         'weekdays_mon_first': t['weekdays'],
-        'by_month': {m: months[m]['prompts'] for m in sorted(months)} if kind == 'year' else None,
+        'by_month': {m: combine({m: months[m]}, skip)['prompts'] for m in sorted(months)} if kind == 'year' else None,
         'by_day': dict(sorted(days.items())) if kind == 'month' else None,
         'skills': [{'name': k, 'uses': v} for k, v in t['skills'].most_common(TOP['skills'])],
+        'skills_used': sorted(t['skills']),
         'projects': [{'name': k, 'prompts': v, 'days': t['project_days'][k]} for k, v in t['projects'].most_common(TOP['projects'])],
-        'models': dict(t['models'].most_common(TOP['models'])),
+        'models_by_sessions': dict(sorted(((k, len(v)) for k, v in t['models'].items()), key=lambda kv: -kv[1])[:TOP['models']]),
         'repeated_phrases': [{'text': k, 'count': v} for k, v in t['phrases'].most_common(TOP['phrases']) if v >= 3],
         'longest_session': t['longest'],
         'first_prompt': {'date': r.first[0].strftime('%Y-%m-%d'), 'agent': r.first[2], 'text': r.first[1]} if r.first else None,
+        'projects_skipped': skip,
         'notes': r.notes,
     }
     if a.git:

@@ -31,6 +31,7 @@ Saved session months hold counts, project folder names, skill names and phrases 
 
 Name: Sam
 Scope: work only
+Skip folders: family
 People: first names
 
 ## Sources
@@ -42,10 +43,11 @@ People: first names
 - [x] Meeting notes (Granola)
 - [x] Email I sent (Gmail)
 - [ ] Slack (not connected)
+- [ ] Mercury (connected, off: not work)
 - [x] Custom: ~/Documents/weekly-notes (my Friday notes)
 ```
 
-`Scope` is `work only` or `work and personal`. `People` is `first names` or `none`. A source the person turned off stays in the list, unchecked, so you don't ask about it again.
+`Scope` is `work only` or `work and personal`. `Skip folders` is passed to `sessions.py --skip-projects`. `People` is `first names` or `none`. A source the person turned off stays in the list, unchecked, so you don't ask about it again.
 
 ## From sessions.py to cards
 
@@ -53,12 +55,13 @@ People: first names
 |---|---|
 | `totals.prompts_you_typed`, `sessions`, `active_days`, `longest_streak_days` | `numbers.tiles` (pick the 4 strongest; labels like "messages you sent", "days you used AI") |
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
-| `skills` | `skills.top` (first 5). List skills installed but unused in `idle` and `idleExamples` only if you can see the installed skills |
+| `skills` | `skills.top` (first 5). If you can see the installed skills, the ones missing from `skills_used` go in `idle` and `idleExamples` |
 | `repeated_phrases` | Candidates for `quote` and `signature`. Confirm the context in chats before using one |
-| `projects` | Candidates for `moves` and `themes` (folder names; ask before showing a private project name) |
+| `projects` | Candidates for `moves` and `themes`. Use a plain description ("a word game") instead of a folder name unless the project is public or the person said it's fine |
 | `by_month` (year) or `by_day` (month, roll it into weeks) | A `flex` chart |
 | `git.by_month`, `git.commits` | A `flex` chart, or a stat for a month |
 | `longest_session`, `busiest_day` | A `flex` stat, or evidence for `unnoticed` |
+| `models_by_sessions` | How many sessions used each model. A `flex` list if the person cares about models |
 | `months_from` | Say which months came from saved summaries if the person asks why a number differs from the logs |
 
 Counts from a month to date cover only the days so far. Say "so far" in lines where it matters.
