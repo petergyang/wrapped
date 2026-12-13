@@ -2,7 +2,7 @@
 
 Turn your month or year of work into a Wrapped-style story, built from your AI chats, coding agents, calendar, meetings and the other tools you use.
 
-<!-- demo video goes here -->
+![Tapping through a December Wrapped](assets/wrapped-demo.gif)
 
 ## Problem
 
@@ -61,13 +61,17 @@ It saves your answers, so later runs just ask month or year. You can also name a
 /wrapped 2026
 ```
 
-When it's done, your page opens in your browser. Before you share anything, it lists every name it used and shows you the most personal cards so you can cut what you want. **Share this card** turns any card into an image you can post.
+When it's done, your page opens in your browser.
 
-No coding agent? Open the [example](https://claude.ai/artifact/LJSagUv3qL4wLt3AmpwGcV), click **Make Your Own Wrapped**, and paste the prompt into Claude.
+![Cards from a real December Wrapped: the numbers, a suggested job title, and something you might not have noticed](assets/wrapped-cards.png)
+
+Before you share anything, it lists every name it used and shows you the most personal cards so you can cut what you want. **Share this card** turns any card into an image you can post.
+
+No coding agent? Open the [example](https://claude.ai/artifact/DsQaAY1EN1jZvYrXfPkE3A), click **Make Your Own Wrapped**, and paste the prompt into Claude.
 
 ## Privacy
 
-Everything runs on your computer. Your agents' logs are read, never changed. The monthly summaries hold counts, folder names, skill names and short phrases you repeat, never your full prompts. Connectors are read-only, and nothing is shared unless you share it. Unofficial, and not affiliated with Spotify.
+Everything runs on your computer. Your agents' logs are read, never changed. The monthly summaries hold counts, folder names, skill names and short phrases you repeat, never your full prompts. In work-only mode you pick personal folders to leave out, and they're left out of every count. Connectors are read-only, and nothing is shared unless you share it. Unofficial, and not affiliated with Spotify.
 
 ## What's inside
 

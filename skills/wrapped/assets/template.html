@@ -9,6 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrapped</title>
+<meta name="claude:search" content="A Wrapped-style look back at a month or year of work with AI, shown as full-screen paper cards you tap through: numbers, a real quote, biggest moments, people, habits and a closing letter. Warm paper colors with coral and blue charts. Each card can be shared as an image. Also called a year in review or monthly recap.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -760,7 +761,7 @@ sentence states a fact, a number or an example.
 </script>
 <script>
 {
-  const TEMPLATE_URL = 'https://claude.ai/artifact/LJSagUv3qL4wLt3AmpwGcV';
+  const TEMPLATE_URL = 'https://claude.ai/artifact/DsQaAY1EN1jZvYrXfPkE3A';
   const PROMPT = 'Make my Wrapped using this template: ' + TEMPLATE_URL + '\nFirst ask me: month to date or year to date? Then use my memory and past chats, or my coding-agent sessions if you can read them, plus any connectors I have (email, Slack, meeting notes, calendar). Follow the recipe inside the template, change only its data block, and publish it as a new page for me.';
   const D = JSON.parse(document.getElementById('wrap-data').textContent);
   const $ = id => document.getElementById(id);
@@ -900,7 +901,7 @@ sentence states a fact, a number or an example.
         <p class="big-n">${esc(top[0].uses)}<small>times you ran it</small></p><p class="tx">${esc([idle, K.line].filter(Boolean).join(' '))}</p></div>
       <div class="tcard"><div class="tc-in"><div class="tc-top"><span>Skill card</span><span>${esc(LABEL)}</span></div>
         <div class="tc-art"><p class="tc-rank">Most used</p><p class="tc-name">/${esc(top[0].name)}</p></div>
-        <div class="tc-stat"><b>${esc(top[0].uses)}</b><span>sessions</span></div>
+        <div class="tc-stat"><b>${esc(top[0].uses)}</b><span>runs</span></div>
         <ul class="tc-rows">${top.slice(1).map((s, i) => `<li><em>#${i + 2}</em><b>/${esc(s.name)}</b><s style="width:${Math.max(6, (+s.uses || 0) / mx * 100)}%"></s><span>${esc(s.uses)}</span></li>`).join('')}</ul></div></div></div>`,
       { lead: 'The skill you ran the most', title: '/' + top[0].name, big: top[0].uses + ' sessions', body: idle, icon: 'star' });
   }
@@ -1015,7 +1016,14 @@ sentence states a fact, a number or an example.
     await drawArt(x, 'mascot', 62, 56, 58, { B: 'k' });
     x.fillStyle = INK; x.font = '600 28px "IBM Plex Mono"'; x.textBaseline = 'middle'; x.fillText(WHO.toUpperCase() + ' · WRAPPED', 136, 86);
     // the paper
-    const PX = 64, PY = 150, PW = W - 128, PH = 1040;
+    const PX = 64, PW = W - 128; let PY = 150, PH = 1040;
+    if (!sp.tiles && !sp.rows && sp.title) { // fit the paper to short cards so they don't float in empty space
+      const IW0 = PW - 128, ff = s => (sp.serifItalic ? `italic 400 ${s}px Newsreader` : `500 ${s}px Newsreader`);
+      const f0 = fitText(x, sp.title, IW0, 5, 92, 44, ff), b0 = sp.body ? fitText(x, sp.body, IW0, 6, 34, 24, s => `400 ${s}px Inter`) : null;
+      const need = 70 + 110 + (sp.stamp ? 92 : 0) + f0.size * .9 + (f0.lines.length - 1) * f0.size * 1.08 + 50 + (sp.big ? 100 : 0) +
+        (b0 ? 34 + (b0.lines.length - 1) * b0.size * 1.42 + 30 : 0) + 70;
+      PH = Math.round(Math.min(1040, Math.max(640, need))); PY = Math.round(150 + (1040 - PH) / 2);
+    }
     x.fillStyle = 'rgba(20,20,19,.18)'; rrect(x, PX + 8, PY + 14, PW, PH, 18); x.fill();
     x.fillStyle = PAPER2; rrect(x, PX, PY, PW, PH, 18); x.fill();
     const IX = PX + 64, IW = PW - 128; let y = PY + 70;
