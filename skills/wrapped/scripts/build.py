@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Check a Wrapped data file and build the page from it.
+
+  build.py data.json            check it, save it to ~/.config/wrapped/history/, write ~/wrapped/wrapped-<period>.html
+  build.py data.json --open     same, then open the page
+  build.py data.json --check    only check it
+  build.py --sample --open      build the example page (Sam)
+
+The page is assets/template.html with only its wrap-data block replaced. Never edit the template's
+code to fit the data: fix the data instead.
+"""
+import argparse, datetime as dt, json, os, re, shutil, subprocess, sys, webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, '..', 'assets', 'template.html')
+STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'wrapped')
+OUT_DIR = os.path.expanduser('~/wrapped')
+BLOCK = re.compile(r'(<script type="application/json" id="wrap-data">)(.*?)(</script>)', re.S)
+ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair'}
+PRIVATE = [(re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
+           (re.compile(r'(?<!\d)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
+           (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][A-Za-z0-9]{12,}'), 'what looks like a secret key')]
+
+
+def template_data():
+    return json.loads(BLOCK.search(open(TEMPLATE, encoding='utf-8').read()).group(2))
+
+
+def slug(d):
+    if d.get('kind') == 'month':
+        try:
+            return dt.datetime.strptime(d['label'], '%B %Y').strftime('%Y-%m')
+        except (KeyError, ValueError):
+            pass
+    return str(d.get('year') or d.get('label') or 'wrapped')
+
+
+def strings(v, path=''):
+    if isinstance(v, str):
+        yield path, v
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            yield from strings(x, path + '.' + k if path else k)
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield from strings(x, '%s[%d]' % (path, i))
+
+
+def check(d):
+    """Return (errors, warnings). Errors stop the build."""
+    err, warn = [], []
+    for k in ('name', 'kind', 'label', 'year'):
+        if not d.get(k):
+            err.append('missing "%s"' % k)
+    if d.get('kind') not in ('month', 'year'):
+        err.append('"kind" must be "month" or "year"')
+    if d.get('source') == 'sample':
+        warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
+    known = set(template_data()) | {'next'}
+    extra = sorted(set(d) - known)
+    if extra:
+        warn.append('these fields have no card and will be ignored: ' + ', '.join(extra))
+    n = d.get('numbers') or {}
+    if n:
+        if len(n.get('tiles') or []) not in (0, 4):
+            warn.append('numbers.tiles shows best with exactly 4 tiles')
+        h = n.get('hours')
+        if h is not None and (len(h) != 24 or any(not isinstance(x, (int, float)) or x < 0 or x > 100 for x in h)):
+            err.append('numbers.hours must be 24 numbers from 0 to 100')
+    th = d.get('themes') or []
+    if th and abs(sum(float(t.get('share') or 0) for t in th) - 100) > 2:
+        warn.append('themes shares add up to %s, not 100' % sum(float(t.get('share') or 0) for t in th))
+    q = (d.get('quote') or {}).get('text') or ''
+    if len(q.split()) > 20:
+        warn.append('quote is %d words; keep it under 20' % len(q.split()))
+    for k, mx in (('moves', 4), ('awards', 3), ('automate', 3), ('themes', 5), ('flex', 3)):
+        if len(d.get(k) or []) > mx:
+            warn.append('%s has %d items; only the first %d show' % (k, len(d[k]), mx))
+    for f in d.get('flex') or []:
+        if f.get('kind') not in ('chart', 'list', 'stat'):
+            err.append('flex card "%s" needs kind chart, list or stat' % f.get('title'))
+        if f.get('icon') and f['icon'] not in ICONS:
+            warn.append('flex icon "%s" is not one of %s' % (f['icon'], ', '.join(sorted(ICONS))))
+    for path, s in strings(d):
+        for rx, what in PRIVATE:
+            if rx.search(s):
+                err.append('%s contains %s. Take it out.' % (path, what))
+    if not (d.get('letter') or {}).get('text'):
+        warn.append('no letter: the last card will be missing')
+    return err, warn
+
+
+def build(d, out):
+    html = open(TEMPLATE, encoding='utf-8').read()
+    blob = json.dumps(d, indent=1, ensure_ascii=False).replace('</', '<\\/')
+    html = BLOCK.sub(lambda m: m.group(1) + '\n' + blob + '\n' + m.group(3), html, count=1)
+    title = 'Example Wrapped' if d.get('source') == 'sample' else "%s's %s Wrapped" % (d.get('name') or 'Your', d.get('label'))
+    html = html.replace('<title>Wrapped</title>', '<title>%s</title>' % title.replace('<', ''), 1)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as fh:
+        fh.write(html)
+    thumb = os.path.join(HERE, '..', 'assets', 'thumb.png')
+    if os.path.exists(thumb) and not os.path.exists(os.path.join(os.path.dirname(out), 'thumb.png')):
+        shutil.copy(thumb, os.path.dirname(out))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('data', nargs='?', help='the Wrapped data file (JSON)')
+    ap.add_argument('--out', help='where to write the page')
+    ap.add_argument('--open', action='store_true', help='open the page when it is built')
+    ap.add_argument('--check', action='store_true', help='only check the data')
+    ap.add_argument('--sample', action='store_true', help='build the example page')
+    ap.add_argument('--no-save', action='store_true', help="don't save the data to history")
+    a = ap.parse_args()
+    if a.sample:
+        d = template_data()
+    elif a.data:
+        try:
+            d = json.load(open(a.data, encoding='utf-8'))
+        except (OSError, ValueError) as e:
+            sys.exit('Could not read %s: %s' % (a.data, e))
+    else:
+        ap.error('give a data file or --sample')
+    err, warn = check(d) if not a.sample else ([], [])
+    for w in warn:
+        print('warning:', w)
+    if err:
+        for e in err:
+            print('error:', e)
+        sys.exit(1)
+    if a.check:
+        print('ok')
+        return
+    out = os.path.expanduser(a.out) if a.out else os.path.join(OUT_DIR, 'wrapped-%s.html' % ('example' if a.sample else slug(d)))
+    if not a.sample and not a.no_save:
+        hist = os.path.join(STATE, 'history', slug(d) + '.json')
+        os.makedirs(os.path.dirname(hist), exist_ok=True)
+        with open(hist, 'w', encoding='utf-8') as fh:
+            json.dump(d, fh, indent=1, ensure_ascii=False)
+        print('saved', hist)
+    build(d, out)
+    print('built', out)
+    if a.open:
+        if sys.platform == 'darwin':
+            subprocess.run(['open', out])
+        else:
+            webbrowser.open('file://' + out)
+
+
+if __name__ == '__main__':
+    main()
