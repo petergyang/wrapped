@@ -9,7 +9,7 @@
 The page is assets/template.html with only its wrap-data block replaced. Never edit the template's
 code to fit the data: fix the data instead.
 """
-import argparse, datetime as dt, json, os, re, shutil, subprocess, sys, webbrowser
+import argparse, datetime as dt, html as html_lib, json, os, re, shutil, subprocess, sys, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, '..', 'assets', 'template.html')
@@ -18,7 +18,7 @@ OUT_DIR = os.path.expanduser('~/wrapped')
 BLOCK = re.compile(r'(<script type="application/json" id="wrap-data">)(.*?)(</script>)', re.S)
 ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair'}
 PRIVATE = [(re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
-           (re.compile(r'(?<!\d)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
+           (re.compile(r'(?<!\d)(?!\d{4}-\d{2}-\d{2}\b)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
            (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][A-Za-z0-9]{12,}'), 'what looks like a secret key')]
 
 
@@ -95,13 +95,14 @@ def build(d, out):
     blob = json.dumps(d, indent=1, ensure_ascii=False).replace('</', '<\\/')
     html = BLOCK.sub(lambda m: m.group(1) + '\n' + blob + '\n' + m.group(3), html, count=1)
     title = 'Example Wrapped' if d.get('source') == 'sample' else "%s's %s Wrapped" % (d.get('name') or 'Your', d.get('label'))
-    html = html.replace('<title>Wrapped</title>', '<title>%s</title>' % title.replace('<', ''), 1)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    html = html.replace('<title>Wrapped</title>', '<title>%s</title>' % html_lib.escape(title), 1)
+    out_dir = os.path.dirname(os.path.abspath(out))
+    os.makedirs(out_dir, exist_ok=True)
     with open(out, 'w', encoding='utf-8') as fh:
         fh.write(html)
     thumb = os.path.join(HERE, '..', 'assets', 'thumb.png')
-    if os.path.exists(thumb) and not os.path.exists(os.path.join(os.path.dirname(out), 'thumb.png')):
-        shutil.copy(thumb, os.path.dirname(out))
+    if os.path.exists(thumb) and not os.path.exists(os.path.join(out_dir, 'thumb.png')):
+        shutil.copy(thumb, out_dir)
 
 
 def main():

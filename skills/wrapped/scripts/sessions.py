@@ -225,9 +225,10 @@ class Reader:
                     sid, cwd = p.get('id'), p.get('cwd')
                 elif '"turn_context"' in line[:200]:
                     try:
-                        p = json.loads(line)['payload']
+                        d = json.loads(line)
+                        p = d['payload']
                         model, cwd = p.get('model') or model, p.get('cwd') or cwd
-                        self.model(local(json.loads(line).get('timestamp', '')), model, cwd, 'cx:' + str(sid))
+                        self.model(local(d.get('timestamp', '')), model, cwd, 'cx:' + str(sid))
                     except (ValueError, KeyError):
                         pass
                 elif '"role":"user"' in line and '"response_item"' in line[:200] and len(line) < 400000:
@@ -384,9 +385,10 @@ def git_commits(projects_cwds, start, end):
             'by_month': dict(sorted(by_month.items())), 'top_repos': by_repo.most_common(5)}
 
 
-def cwds_seen(start):
+def cwds_seen(start, skip=()):
     """Working folders from recent sessions, for the git count."""
     out = set()
+    skip_set = set(skip)
     for f in glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl')):
         if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
             continue
@@ -394,14 +396,19 @@ def cwds_seen(start):
             for line in fh:
                 m = re.search(r'"cwd":"([^"]+)"', line[:3000])
                 if m:
-                    out.add(m.group(1))
+                    if proj(m.group(1)) not in skip_set:
+                        out.add(m.group(1))
                     break
-    for f in glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True):
+    codex_files = (
+        glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
+        + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl'))
+    )
+    for f in codex_files:
         if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
             continue
         with open(f, encoding='utf-8', errors='replace') as fh:
             m = re.search(r'"cwd":"([^"]+)"', fh.readline())
-            if m:
+            if m and proj(m.group(1)) not in skip_set:
                 out.add(m.group(1))
     return out
 
@@ -515,7 +522,7 @@ def main():
         'notes': r.notes,
     }
     if a.git:
-        res['git'] = git_commits(cwds_seen(start), start, end)
+        res['git'] = git_commits(cwds_seen(start, skip), start, end)
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
