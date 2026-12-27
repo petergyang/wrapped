@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check a Wrapped data file and build the page from it.
+"""Check a Wrapped data file, build the visual HTML page, and export the editable Markdown plan.
 
-  build.py data.json            check it, save it to ~/.config/wrapped/history/, write ~/wrapped/wrapped-<period>.html
+  build.py data.json            check, save to history, write ~/wrapped/wrapped-<period>.html + plan-<next>.md
   build.py data.json --open     same, then open the page
   build.py data.json --check    only check it
   build.py --sample --open      build the example page (Sam)
@@ -16,10 +16,12 @@ TEMPLATE = os.path.join(HERE, '..', 'assets', 'template.html')
 STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'wrapped')
 OUT_DIR = os.path.expanduser('~/wrapped')
 BLOCK = re.compile(r'(<script type="application/json" id="wrap-data">)(.*?)(</script>)', re.S)
-ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair'}
-PRIVATE = [(re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
-           (re.compile(r'(?<!\d)(?!\d{4}-\d{2}-\d{2}\b)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
-           (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][A-Za-z0-9]{12,}'), 'what looks like a secret key')]
+ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair', 'compass', 'sun'}
+PRIVATE = [
+    (re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
+    (re.compile(r'(?<!\d)(?!\d{4}-\d{2}-\d{2}\b)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
+    (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][A-Za-z0-9]{12,}'), 'what looks like a secret key'),
+]
 
 
 def template_data():
@@ -33,6 +35,16 @@ def slug(d):
         except (KeyError, ValueError):
             pass
     return str(d.get('year') or d.get('label') or 'wrapped')
+
+
+def next_slug(d):
+    s = slug(d)
+    if re.fullmatch(r'\d{4}', s):
+        return str(int(s) + 1)
+    if re.fullmatch(r'\d{4}-\d{2}', s):
+        y, m = map(int, s.split('-'))
+        return '%04d-%02d' % (y + (m == 12), m % 12 + 1)
+    return s + '-next'
 
 
 def strings(v, path=''):
@@ -56,7 +68,9 @@ def check(d):
         err.append('"kind" must be "month" or "year"')
     if d.get('source') == 'sample':
         warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
-    known = set(template_data()) | {'next'}
+    if d.get('scope') and d['scope'] not in ('work only', 'work and personal'):
+        warn.append('"scope" should be "work only" or "work and personal"')
+    known = set(template_data()) | {'next', 'scope', 'prevPlan', 'energy', 'plan', 'futureLetter'}
     extra = sorted(set(d) - known)
     if extra:
         warn.append('these fields have no card and will be ignored: ' + ', '.join(extra))
@@ -81,6 +95,35 @@ def check(d):
             err.append('flex card "%s" needs kind chart, list or stat' % f.get('title'))
         if f.get('icon') and f['icon'] not in ICONS:
             warn.append('flex icon "%s" is not one of %s' % (f['icon'], ', '.join(sorted(ICONS))))
+    sh = d.get('shift') or {}
+    for sk in ('beforeStat', 'afterStat'):
+        if sk in sh and sh[sk] is not None and not isinstance(sh[sk], dict):
+            warn.append('shift.%s should be {"value": "...", "label": "..."} instead of a plain string' % sk)
+    pp = d.get('prevPlan') or {}
+    if pp:
+        for i, it in enumerate(pp.get('items') or []):
+            if it.get('status') not in ('done', 'progress', 'dropped'):
+                err.append('prevPlan.items[%d].status must be done, progress or dropped' % i)
+        if len(pp.get('items') or []) > 5:
+            warn.append('prevPlan.items has %d items; only the first 5 show' % len(pp['items']))
+    en = d.get('energy') or {}
+    if en:
+        for ek in ('gave', 'drained'):
+            if len(en.get(ek) or []) > 4:
+                warn.append('energy.%s has %d items; only the first 4 show' % (ek, len(en[ek])))
+    pl = d.get('plan') or {}
+    if pl:
+        if len(pl.get('bets') or []) > 4:
+            warn.append('plan.bets has %d items; only the first 4 show' % len(pl['bets']))
+        if len(pl.get('stop') or []) > 4:
+            warn.append('plan.stop has %d items; only the first 4 show' % len(pl['stop']))
+        if len(pl.get('habits') or []) > 3:
+            warn.append('plan.habits has %d items; only the first 3 show' % len(pl['habits']))
+        for i, b in enumerate(pl.get('bets') or []):
+            if not b.get('title'):
+                err.append('plan.bets[%d] is missing "title"' % i)
+            if not b.get('milestone'):
+                warn.append('plan.bets[%d] has no concrete milestone' % i)
     for path, s in strings(d):
         for rx, what in PRIVATE:
             if rx.search(s):
@@ -88,6 +131,68 @@ def check(d):
     if not (d.get('letter') or {}).get('text'):
         warn.append('no letter: the last card will be missing')
     return err, warn
+
+
+def render_plan_md(d):
+    pl = d.get('plan') or {}
+    en = d.get('energy') or {}
+    au = d.get('automate') or []
+    fl = d.get('futureLetter') or {}
+    if not (pl or en or au or fl):
+        return None
+    name = d.get('name') or 'Your'
+    prefix = "%s's " % name if name and name != 'You' else ''
+    next_label = pl.get('nextLabel') or next_slug(d)
+    lines = [
+        '# %s%s Plan' % (prefix, next_label),
+        '',
+        '> Built from your %s Wrapped (%s). Edit freely — future `/wrapped` runs read this file to check progress.' % (
+            d.get('label') or '', d.get('period') or ''
+        ),
+    ]
+    if pl.get('theme'):
+        lines += ['', '**Theme:** %s' % pl['theme']]
+    if pl.get('line'):
+        lines += ['', pl['line']]
+    if pl.get('bets'):
+        lines += ['', '## Big Bets', '']
+        for b in pl['bets']:
+            row = '- [ ] **%s**' % b['title']
+            if b.get('milestone'):
+                row += ' — %s' % b['milestone']
+            lines.append(row)
+            if b.get('why'):
+                lines.append('  - *Why:* %s' % b['why'])
+    if pl.get('stop'):
+        lines += ['', '## Stopping / Not Doing', '']
+        for s in pl['stop']:
+            lines.append('- %s' % s)
+    if pl.get('habits'):
+        lines += ['', '## Weekly Rhythms', '']
+        for h in pl['habits']:
+            lines.append('- %s' % h)
+    if en.get('gave') or en.get('drained'):
+        lines += ['', '## Energy Audit', '']
+        if en.get('gave'):
+            lines.append('**Gave energy (keep & double down):**')
+            for x in en['gave']:
+                lines.append('- %s' % x)
+            lines.append('')
+        if en.get('drained'):
+            lines.append('**Drained energy (cut or automate):**')
+            for x in en['drained']:
+                lines.append('- %s' % x)
+    if au:
+        lines += ['', '## Hand to AI Next', '']
+        for a in au:
+            lines.append('- [ ] **%s:** %s *(evidence: %s)*' % (a.get('task', ''), a.get('how', ''), a.get('evidence', '')))
+    if fl.get('text'):
+        lines += ['', '## %s' % (fl.get('title') or ('Looking back from ' + (fl.get('date') or next_label))), '']
+        if fl.get('date'):
+            lines += ['*%s*' % fl['date'], '']
+        lines.append(fl['text'].strip())
+    lines.append('')
+    return '\n'.join(lines)
 
 
 def build(d, out):
@@ -113,6 +218,7 @@ def main():
     ap.add_argument('--check', action='store_true', help='only check the data')
     ap.add_argument('--sample', action='store_true', help='build the example page')
     ap.add_argument('--no-save', action='store_true', help="don't save the data to history")
+    ap.add_argument('--no-plan', action='store_true', help="don't write the Markdown plan file")
     a = ap.parse_args()
     if a.sample:
         d = template_data()
@@ -142,6 +248,14 @@ def main():
         print('saved', hist)
     build(d, out)
     print('built', out)
+    if not a.sample and not a.no_plan:
+        plan_md = render_plan_md(d)
+        if plan_md:
+            out_dir = os.path.dirname(os.path.abspath(out))
+            plan_path = os.path.join(out_dir, 'plan-%s.md' % next_slug(d))
+            with open(plan_path, 'w', encoding='utf-8') as fh:
+                fh.write(plan_md)
+            print('plan', plan_path)
     if a.open:
         if sys.platform == 'darwin':
             subprocess.run(['open', out])

@@ -1,42 +1,66 @@
 #!/usr/bin/env python3
-"""Count what you did with your coding agents in a period, from the logs on this computer.
+"""Count what you did with your AI tools in a period, from the logs on this computer.
 
-Reads Claude Code (~/.claude/projects) and Codex (~/.codex/sessions, archived_sessions) logs,
-read-only, and prints one JSON summary. Nothing leaves the machine.
+Reads local logs read-only from:
+  - Claude Code (~/.claude/projects)
+  - Codex / ChatGPT (~/.codex/sessions, archived_sessions)
+  - Antigravity (~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl)
+  - Gemini CLI (~/.gemini/tmp/*/chats/*.json, logs.json)
 
-Every run also saves a small summary of each month it reads to ~/.config/wrapped/history/sessions/,
-so a month stays countable after the agent deletes its logs (Claude Code deletes them after
-30 days by default). Saved months are split by project folder and hold counts, folder names,
-skill names, model names, random session IDs and short phrases (2 to 6 words) you typed 3+ times.
-Never full prompts.
+Also discovers local memory and instruction files during --detect so onboarding can show
+what is installed on this computer. Nothing leaves the machine.
 
-  sessions.py --detect                 what is on this computer, and how far back it goes
+Every run saves a small summary of each month it reads to ~/.config/wrapped/history/sessions/,
+so a month stays countable after an agent deletes its logs (Claude Code and Gemini CLI delete
+them after 30 days by default). Saved months are split by project folder and hold counts,
+folder names, skill names, model names, random session IDs and short phrases (2 to 6 words)
+you typed 3+ times. Never full prompts.
+
+  sessions.py --detect                 what AI tools, logs, memories and plans are on this computer
   sessions.py --period 2026-12         one month (month to date if it is this month)
   sessions.py --period 2026            one year (year to date if it is this year)
   sessions.py --period 2026 --git      also count your git commits in the repos you worked in
   sessions.py --period 2026 --skip-projects family,taxes
                                        leave personal folders out (work-only mode)
 """
-import argparse, calendar, collections, datetime as dt, glob, json, os, re, subprocess, sys
+import argparse, collections, datetime as dt, glob, json, os, re, subprocess, sys
 
 HOME = os.path.expanduser('~')
 CLAUDE_DIR = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(HOME, '.claude')
 CODEX_DIR = os.environ.get('CODEX_HOME') or os.path.join(HOME, '.codex')
+GEMINI_DIR = os.environ.get('GEMINI_HOME') or os.path.join(HOME, '.gemini')
+ANTIGRAVITY_DIR = os.environ.get('ANTIGRAVITY_HOME') or os.path.join(GEMINI_DIR, 'antigravity')
 STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config'), 'wrapped')
 SNAP_DIR = os.path.join(STATE, 'history', 'sessions')
-BUILTIN_CMDS = {'clear', 'compact', 'model', 'config', 'help', 'login', 'logout', 'resume', 'mcp', 'init', 'cost',
-                'status', 'exit', 'permissions', 'context', 'agents', 'plugin', 'plugins', 'hooks', 'memory', 'doctor',
-                'add-dir', 'bug', 'feedback', 'vim', 'terminal-setup', 'ide', 'export', 'rewind', 'fast', 'effort',
-                'output-style', 'statusline', 'usage', 'upgrade', 'release-notes', 'theme', 'privacy-settings', 'todos',
-                'loop', 'schedule', 'review', 'security-review', 'skills', 'tasks', 'btw', 'insights'}
+OUT_DIR = os.path.expanduser('~/wrapped')
+
+BUILTIN_CMDS = {
+    'clear', 'compact', 'model', 'config', 'help', 'login', 'logout', 'resume', 'mcp', 'init', 'cost',
+    'status', 'exit', 'permissions', 'context', 'agents', 'plugin', 'plugins', 'hooks', 'memory', 'doctor',
+    'add-dir', 'bug', 'feedback', 'vim', 'terminal-setup', 'ide', 'export', 'rewind', 'fast', 'effort',
+    'output-style', 'statusline', 'usage', 'upgrade', 'release-notes', 'theme', 'privacy-settings', 'todos',
+    'loop', 'schedule', 'review', 'security-review', 'skills', 'tasks', 'btw', 'insights',
+    'goal', 'browser', 'plan', 'grill-me', 'teamwork', 'learn', 'boost', 'swarm',
+}
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
 TOP = {'skills': 15, 'projects': 12, 'models': 6, 'phrases': 25}
+SKILL_PATH_RE = re.compile(r'/skills/([\w-]+)/SKILL\.md$')
+USER_REQ_RE = re.compile(r'<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>', re.S)
+SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
 
 
 def local(ts):
-    """ISO timestamp -> local datetime."""
+    """ISO timestamp or epoch ms/s -> local datetime."""
+    if ts is None:
+        return None
+    if isinstance(ts, (int, float)):
+        try:
+            sec = ts / 1000.0 if ts > 1e12 else float(ts)
+            return dt.datetime.fromtimestamp(sec).astimezone()
+        except Exception:
+            return None
     try:
-        return dt.datetime.fromisoformat(ts.replace('Z', '+00:00')).astimezone()
+        return dt.datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone()
     except Exception:
         return None
 
@@ -46,12 +70,52 @@ def phrase(text):
     return ' '.join(t) if 2 <= len(t) <= 6 else None
 
 
+def short_path(p):
+    """Replace HOME with ~ for readable output."""
+    if p and p.startswith(HOME):
+        return '~' + p[len(HOME):]
+    return p
+
+
+def infer_project_from_path(p):
+    """Infer a stable project folder name from a file or directory path."""
+    if not p or not isinstance(p, str):
+        return None
+    if p.startswith(TEMP_DIRS):
+        return None
+    m = re.search(r'/(?:Projects|projects|Code|code|repos|src|workspace|dev)/([^/]+)', p)
+    if m:
+        return m.group(1)
+    if os.path.isdir(p):
+        return proj(p)
+    parent = os.path.dirname(p.rstrip('/'))
+    if parent and parent not in ('/', HOME, os.path.join(HOME, 'Desktop'), os.path.join(HOME, 'Documents')):
+        return proj(parent)
+    return None
+
+
+def infer_repo_root_from_path(p):
+    if not p or not isinstance(p, str) or p.startswith(TEMP_DIRS):
+        return None
+    m = re.search(r'^(.*?/(?:Projects|projects|Code|code|repos|src|workspace|dev)/[^/]+)', p)
+    if m and os.path.isdir(m.group(1)):
+        return m.group(1)
+    if os.path.isdir(p):
+        return p
+    parent = os.path.dirname(p)
+    if parent and os.path.isdir(parent):
+        return parent
+    return None
+
+
 # ---------------------------------------------------------------- one month's bucket
 def new_bucket():
-    return {'prompts': 0, 'sessions': set(), 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
-            'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
-            'models': collections.defaultdict(set),
-            'phrases': collections.Counter(), 'session_prompts': collections.Counter(), 'session_info': {}}
+    return {
+        'prompts': 0, 'sessions': set(), 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
+        'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
+        'models': collections.defaultdict(set),
+        'phrases': collections.Counter(), 'session_prompts': collections.Counter(), 'session_info': {},
+    }
 
 
 class Reader:
@@ -65,10 +129,10 @@ class Reader:
     def inside(self, t):
         return t is not None and self.start <= t < self.end
 
-    def prompt(self, agent, sid, t, text, cwd):
+    def prompt(self, agent, sid, t, text, cwd, project_override=None):
         if not self.inside(t) or (cwd or '').startswith(TEMP_DIRS):
             return
-        project = proj(cwd)
+        project = project_override or proj(cwd)
         key = (agent, sid, t.isoformat())
         if key in self.seen:
             return
@@ -91,18 +155,18 @@ class Reader:
         if text and not text.startswith('[') and project not in self.skip and (self.first is None or t < self.first[0]):
             self.first = (t, text.strip()[:160], agent)
 
-    def skill(self, t, name, cwd):
+    def skill(self, t, name, cwd, project_override=None):
         if self.inside(t) and name and not (cwd or '').startswith(TEMP_DIRS):
-            self.b[(t.strftime('%Y-%m'), proj(cwd))]['skills'][name.strip().lstrip('/')] += 1
+            self.b[(t.strftime('%Y-%m'), project_override or proj(cwd))]['skills'][name.strip().lstrip('/')] += 1
 
-    def model(self, t, name, cwd, sid):
+    def model(self, t, name, cwd, sid, project_override=None):
         if self.inside(t) and name and not name.startswith('<') and not (cwd or '').startswith(TEMP_DIRS):
-            self.b[(t.strftime('%Y-%m'), proj(cwd))]['models'][name].add(sid)
+            self.b[(t.strftime('%Y-%m'), project_override or proj(cwd))]['models'][name].add(sid)
 
     # ------------------------------------------------------------ Claude Code
     def claude(self):
         root = os.path.join(CLAUDE_DIR, 'projects')
-        files = [f for f in glob.glob(os.path.join(root, '*', '*.jsonl'))]
+        files = glob.glob(os.path.join(root, '*', '*.jsonl'))
         stats = {'files': len(files), 'read': 0}
         for f in files:
             try:
@@ -253,6 +317,140 @@ class Reader:
             if with_close:
                 lines.close()
 
+    # ------------------------------------------------------------ Antigravity
+    def antigravity(self):
+        pattern = os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl')
+        files = glob.glob(pattern)
+        stats = {'files': len(files), 'read': 0}
+        for f in files:
+            try:
+                if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    continue
+                stats['read'] += 1
+                # brain/<conv_id>/.system_generated/logs/transcript.jsonl
+                sid = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(f))))
+                self._ag_file(f, sid)
+            except OSError:
+                continue
+        return stats
+
+    def _ag_file(self, path, sid):
+        events = []
+        project = None
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                if len(line) > 500000:
+                    continue
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                events.append(d)
+                if project is None and d.get('tool_calls'):
+                    for tc in d.get('tool_calls') or []:
+                        args = tc.get('args') if isinstance(tc, dict) else None
+                        if not isinstance(args, dict):
+                            continue
+                        for k in ('Cwd', 'Path', 'Directory', 'CommandLine'):
+                            val = args.get(k)
+                            if isinstance(val, str):
+                                cand = infer_project_from_path(val)
+                                if cand and cand not in ('skills', 'antigravity', '.gemini', 'brain'):
+                                    project = cand
+                                    break
+                        if project:
+                            break
+        proj_name = project or 'antigravity'
+        seen_skills = set()
+        for d in events:
+            t = local(d.get('created_at'))
+            etype = d.get('type')
+            if etype == 'USER_INPUT' and d.get('source') == 'USER_EXPLICIT':
+                raw = d.get('content') or ''
+                m = USER_REQ_RE.search(raw)
+                text = (m.group(1) if m else raw).strip()
+                if not text or text.startswith('<'):
+                    continue
+                sm = SLASH_RE.match(text)
+                if sm:
+                    sname = sm.group(1).split(':')[-1]
+                    if sname not in BUILTIN_CMDS:
+                        self.skill(t, sname, '', project_override=proj_name)
+                        seen_skills.add((d.get('step_index'), sname))
+                self.prompt('Antigravity', sid, t, text, '', project_override=proj_name)
+            elif etype == 'PLANNER_RESPONSE':
+                if d.get('model'):
+                    self.model(t, d.get('model'), '', 'ag:' + sid, project_override=proj_name)
+                for tc in d.get('tool_calls') or []:
+                    if not isinstance(tc, dict) or tc.get('name') != 'read_file':
+                        continue
+                    p = (tc.get('args') or {}).get('Path') or ''
+                    sm = SKILL_PATH_RE.search(p)
+                    if sm:
+                        sname = sm.group(1)
+                        k = (sid, sname)
+                        if k not in seen_skills:
+                            seen_skills.add(k)
+                            self.skill(t, sname, '', project_override=proj_name)
+
+    # ------------------------------------------------------------ Gemini CLI
+    def gemini_cli(self):
+        tmp_root = os.path.join(GEMINI_DIR, 'tmp')
+        chat_files = glob.glob(os.path.join(tmp_root, '*', 'chats', '*.json'))
+        log_files = glob.glob(os.path.join(tmp_root, '*', 'logs.json'))
+        stats = {'files': len(chat_files) + len(log_files), 'read': 0}
+        covered_hashes = set()
+        for f in chat_files:
+            try:
+                if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    continue
+                stats['read'] += 1
+                phash = os.path.basename(os.path.dirname(os.path.dirname(f)))
+                covered_hashes.add(phash)
+                sid = os.path.splitext(os.path.basename(f))[0]
+                data = json.load(open(f, encoding='utf-8', errors='replace'))
+                msgs = data.get('messages') if isinstance(data, dict) else data
+                if not isinstance(msgs, list):
+                    continue
+                for msg in msgs:
+                    if not isinstance(msg, dict):
+                        continue
+                    role = (msg.get('type') or msg.get('role') or '').lower()
+                    t = local(msg.get('timestamp') or msg.get('createdAt'))
+                    if role == 'user':
+                        c = msg.get('content') or msg.get('text') or ''
+                        if isinstance(c, list):
+                            c = ' '.join(x.get('text', '') for x in c if isinstance(x, dict))
+                        text = str(c).strip()
+                        if text and not text.startswith('<'):
+                            self.prompt('Gemini CLI', sid, t, text, '', project_override='gemini-cli')
+                    elif msg.get('model'):
+                        self.model(t, msg.get('model'), '', 'gc:' + sid, project_override='gemini-cli')
+            except (OSError, ValueError):
+                continue
+        for f in log_files:
+            phash = os.path.basename(os.path.dirname(f))
+            if phash in covered_hashes:
+                continue
+            try:
+                if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    continue
+                stats['read'] += 1
+                entries = json.load(open(f, encoding='utf-8', errors='replace'))
+                if not isinstance(entries, list):
+                    continue
+                for e in entries:
+                    if not isinstance(e, dict) or e.get('type') != 'user':
+                        continue
+                    t = local(e.get('timestamp'))
+                    text = str(e.get('message') or '').strip()
+                    sid = str(e.get('sessionId') or phash)
+                    if text:
+                        self.prompt('Gemini CLI', sid, t, text, '', project_override='gemini-cli')
+            except (OSError, ValueError):
+                continue
+        return stats
+
 
 # ---------------------------------------------------------------- saving and merging months
 def proj(cwd):
@@ -272,12 +470,17 @@ def freeze(b):
     if sess:
         s, n = sess[0]
         i = b['session_info'][s]
-        longest = {'prompts': n, 'agent': i['agent'], 'project': i['project'], 'date': i['start'].strftime('%Y-%m-%d'),
-                   'days_open': (i['end'].date() - i['start'].date()).days + 1}
-    return {'prompts': b['prompts'], 'sessions': sorted(b['sessions']), 'days': dict(b['days']), 'hours': b['hours'],
-            'weekdays': b['weekdays'], 'agents': dict(b['agents']), 'skills': dict(b['skills']),
-            'models': {k: sorted(v) for k, v in b['models'].items()}, 'phrases': {k: v for k, v in b['phrases'].items() if v >= 3},
-            'longest_session': longest}
+        longest = {
+            'prompts': n, 'agent': i['agent'], 'project': i['project'], 'date': i['start'].strftime('%Y-%m-%d'),
+            'days_open': (i['end'].date() - i['start'].date()).days + 1,
+        }
+    return {
+        'prompts': b['prompts'], 'sessions': sorted(b['sessions']), 'days': dict(b['days']), 'hours': b['hours'],
+        'weekdays': b['weekdays'], 'agents': dict(b['agents']), 'skills': dict(b['skills']),
+        'models': {k: sorted(v) for k, v in b['models'].items()},
+        'phrases': {k: v for k, v in b['phrases'].items() if v >= 3},
+        'longest_session': longest,
+    }
 
 
 def load_snap(month):
@@ -307,10 +510,12 @@ def months_between(start, end):
 
 
 def combine(months, skip=()):
-    tot = {'prompts': 0, 'sessions': 0, 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
-           'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
-           'project_days': collections.Counter(), 'models': collections.defaultdict(set), 'phrases': collections.Counter(),
-           'longest': None, 'old_format': [], 'session_ids': set()}
+    tot = {
+        'prompts': 0, 'sessions': 0, 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
+        'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
+        'project_days': collections.Counter(), 'models': collections.defaultdict(set), 'phrases': collections.Counter(),
+        'longest': None, 'old_format': [], 'session_ids': set(),
+    }
     for mo, month in months.items():
         if month.get('v') != 2:
             tot['old_format'].append(mo)
@@ -323,33 +528,32 @@ def combine(months, skip=()):
 
 
 def add_bucket(tot, name, fb):
-    if True:
-        tot['prompts'] += fb['prompts']
-        if isinstance(fb['sessions'], list):  # a session that moved between folders counts once
-            new = set(fb['sessions']) - tot['session_ids']
-            tot['session_ids'] |= new
-            tot['sessions'] += len(new)
-        else:
-            tot['sessions'] += fb['sessions']
-        tot['days'].update(fb['days'])
-        for i in range(24):
-            tot['hours'][i] += fb['hours'][i]
-        for i in range(7):
-            tot['weekdays'][i] += fb['weekdays'][i]
-        for k in ('agents', 'skills', 'phrases'):
-            tot[k].update(fb[k])
-        for k, v in (fb.get('models') or {}).items():
-            tot['models'][k].update(v if isinstance(v, list) else [])
-        if 'projects' in fb:  # old single-bucket format
-            for k, v in fb['projects'].items():
-                tot['projects'][k] += v['prompts']
-                tot['project_days'][k] += v['days']
-        else:
-            tot['projects'][name] += fb['prompts']
-            tot['project_days'][name] += len(fb['days'])
-        ls = fb.get('longest_session')
-        if ls and (not tot['longest'] or ls['prompts'] > tot['longest']['prompts']):
-            tot['longest'] = ls
+    tot['prompts'] += fb['prompts']
+    if isinstance(fb['sessions'], list):  # a session that moved between folders counts once
+        new = set(fb['sessions']) - tot['session_ids']
+        tot['session_ids'] |= new
+        tot['sessions'] += len(new)
+    else:
+        tot['sessions'] += fb['sessions']
+    tot['days'].update(fb['days'])
+    for i in range(24):
+        tot['hours'][i] += fb['hours'][i]
+    for i in range(7):
+        tot['weekdays'][i] += fb['weekdays'][i]
+    for k in ('agents', 'skills', 'phrases'):
+        tot[k].update(fb[k])
+    for k, v in (fb.get('models') or {}).items():
+        tot['models'][k].update(v if isinstance(v, list) else [])
+    if 'projects' in fb:  # old single-bucket format
+        for k, v in fb['projects'].items():
+            tot['projects'][k] += v['prompts']
+            tot['project_days'][k] += v['days']
+    else:
+        tot['projects'][name] += fb['prompts']
+        tot['project_days'][name] += len(fb['days'])
+    ls = fb.get('longest_session')
+    if ls and (not tot['longest'] or ls['prompts'] > tot['longest']['prompts']):
+        tot['longest'] = ls
 
 
 def streak(days):
@@ -375,14 +579,18 @@ def git_commits(projects_cwds, start, end):
         me = subprocess.run(['git', '-C', top, 'config', 'user.email'], capture_output=True, text=True).stdout.strip() or email
         if not me:
             continue
-        r = subprocess.run(['git', '-C', top, 'log', '--all', '--no-merges', '--author=' + me,
-                            '--since=' + start.isoformat(), '--until=' + end.isoformat(), '--format=%ad',
-                            '--date=format:%Y-%m'], capture_output=True, text=True)
+        r = subprocess.run([
+            'git', '-C', top, 'log', '--all', '--no-merges', '--author=' + me,
+            '--since=' + start.isoformat(), '--until=' + end.isoformat(), '--format=%ad',
+            '--date=format:%Y-%m',
+        ], capture_output=True, text=True)
         for m in r.stdout.split():
             by_month[m] += 1
             by_repo[os.path.basename(top)] += 1
-    return {'commits': sum(by_month.values()), 'repos': len([r for r in by_repo if by_repo[r]]),
-            'by_month': dict(sorted(by_month.items())), 'top_repos': by_repo.most_common(5)}
+    return {
+        'commits': sum(by_month.values()), 'repos': len([r for r in by_repo if by_repo[r]]),
+        'by_month': dict(sorted(by_month.items())), 'top_repos': by_repo.most_common(5),
+    }
 
 
 def cwds_seen(start, skip=()):
@@ -390,30 +598,51 @@ def cwds_seen(start, skip=()):
     out = set()
     skip_set = set(skip)
     for f in glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl')):
-        if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
+        try:
+            if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
+                continue
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                for line in fh:
+                    m = re.search(r'"cwd":"([^"]+)"', line[:3000])
+                    if m:
+                        if proj(m.group(1)) not in skip_set:
+                            out.add(m.group(1))
+                        break
+        except OSError:
             continue
-        with open(f, encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                m = re.search(r'"cwd":"([^"]+)"', line[:3000])
-                if m:
-                    if proj(m.group(1)) not in skip_set:
-                        out.add(m.group(1))
-                    break
     codex_files = (
         glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
         + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl'))
     )
     for f in codex_files:
-        if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
+        try:
+            if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
+                continue
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                m = re.search(r'"cwd":"([^"]+)"', fh.readline())
+                if m and proj(m.group(1)) not in skip_set:
+                    out.add(m.group(1))
+        except OSError:
             continue
-        with open(f, encoding='utf-8', errors='replace') as fh:
-            m = re.search(r'"cwd":"([^"]+)"', fh.readline())
-            if m and proj(m.group(1)) not in skip_set:
-                out.add(m.group(1))
+    ag_files = glob.glob(os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl'))
+    for f in ag_files:
+        try:
+            if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
+                continue
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                for i, line in enumerate(fh):
+                    if i > 40:
+                        break
+                    for m in re.finditer(r'"(?:Path|Cwd|Directory)"\s*:\s*"([^"]+)"', line):
+                        root = infer_repo_root_from_path(m.group(1))
+                        if root and proj(root) not in skip_set:
+                            out.add(root)
+        except OSError:
+            continue
     return out
 
 
-# ---------------------------------------------------------------- periods
+# ---------------------------------------------------------------- periods & detection
 def parse_period(s, now):
     tz = now.tzinfo
     if s in (None, 'month', 'mtd'):
@@ -434,36 +663,158 @@ def parse_period(s, now):
     sys.exit('period must be YYYY, YYYY-MM, month or year')
 
 
+def list_md_files(paths, limit=15):
+    found, seen = [], set()
+    for pat in paths:
+        for p in sorted(glob.glob(pat, recursive=True)):
+            rp = os.path.realpath(p)
+            if rp not in seen and os.path.isfile(p) and os.path.getsize(p) > 0:
+                seen.add(rp)
+                found.append(short_path(p))
+    return found[:limit], len(found)
+
+
 def detect():
-    out = {'claude_code': None, 'codex': None, 'saved_months': [], 'config': os.path.exists(os.path.join(STATE, 'config.md'))}
+    out = {
+        'claude_code': None,
+        'codex': None,
+        'antigravity': None,
+        'gemini_cli': None,
+        'other_apps': {},
+        'saved_months': [],
+        'saved_plans': [],
+        'recent_projects': [],
+        'config': os.path.exists(os.path.join(STATE, 'config.md')),
+    }
+
+    # Claude Code
     cc = glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl'))
-    if cc:
-        times = sorted(os.path.getmtime(f) for f in cc)
-        keep = None
+    cc_mems, cc_mem_total = list_md_files([os.path.join(CLAUDE_DIR, 'projects', '*', 'memory', '*.md')])
+    cc_inst = os.path.join(CLAUDE_DIR, 'CLAUDE.md')
+    if cc or cc_mems or os.path.exists(cc_inst):
+        info = {'installed': True, 'sessions': len(cc), 'memory_files_count': cc_mem_total, 'memory_files': cc_mems}
+        if os.path.exists(cc_inst):
+            info['instruction_file'] = short_path(cc_inst)
+        if cc:
+            times = sorted(os.path.getmtime(f) for f in cc)
+            keep = None
+            try:
+                with open(os.path.join(CLAUDE_DIR, 'settings.json')) as fh:
+                    keep = json.load(fh).get('cleanupPeriodDays')
+            except (OSError, ValueError):
+                pass
+            info.update({
+                'oldest': dt.date.fromtimestamp(times[0]).isoformat(),
+                'newest': dt.date.fromtimestamp(times[-1]).isoformat(),
+                'cleanupPeriodDays': keep if keep is not None else '30 (default)',
+                'keeps_a_year': bool(keep and keep >= 366),
+                'days_of_logs': (dt.date.today() - dt.date.fromtimestamp(times[0])).days,
+            })
+        out['claude_code'] = info
+
+    # Codex / ChatGPT
+    cx = (
+        glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
+        + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
+    )
+    cx_mems, cx_mem_total = list_md_files([
+        os.path.join(CODEX_DIR, 'memories', '*.md'),
+        os.path.join(CODEX_DIR, 'memories', '**', '*.md'),
+        os.path.join(CODEX_DIR, 'memories_v2', '*.md'),
+    ])
+    cx_inst = os.path.join(CODEX_DIR, 'AGENTS.md')
+    if cx or cx_mems or os.path.exists(cx_inst):
+        info = {'installed': True, 'sessions': len(cx), 'memory_files_count': cx_mem_total, 'memory_files': cx_mems}
+        if os.path.exists(cx_inst):
+            info['instruction_file'] = short_path(cx_inst)
+        if cx:
+            dates = sorted(m.group(1) for f in cx for m in [re.search(r'rollout-(\d{4}-\d{2}-\d{2})', f)] if m)
+            info['oldest'] = dates[0] if dates else None
+            info['newest'] = dates[-1] if dates else None
+        out['codex'] = info
+
+    # Antigravity
+    ag = glob.glob(os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl'))
+    ag_mems, ag_mem_total = list_md_files([os.path.join(ANTIGRAVITY_DIR, 'knowledge', '**', '*.md')])
+    gem_inst = os.path.join(GEMINI_DIR, 'GEMINI.md')
+    if ag or ag_mems or os.path.isdir(ANTIGRAVITY_DIR):
+        info = {'installed': True, 'sessions': len(ag), 'memory_files_count': ag_mem_total, 'memory_files': ag_mems}
+        if os.path.exists(gem_inst):
+            info['instruction_file'] = short_path(gem_inst)
+        if ag:
+            times = sorted(os.path.getmtime(f) for f in ag)
+            info['oldest'] = dt.date.fromtimestamp(times[0]).isoformat()
+            info['newest'] = dt.date.fromtimestamp(times[-1]).isoformat()
+        out['antigravity'] = info
+
+    # Gemini CLI
+    gc = (
+        glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'chats', '*.json'))
+        + glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'logs.json'))
+    )
+    if gc:
+        times = sorted(os.path.getmtime(f) for f in gc)
+        retention = '30d (default)'
         try:
-            with open(os.path.join(CLAUDE_DIR, 'settings.json')) as fh:
-                keep = json.load(fh).get('cleanupPeriodDays')
+            gset = json.load(open(os.path.join(GEMINI_DIR, 'settings.json')))
+            retention = ((gset.get('general') or {}).get('sessionRetention') or {}).get('maxAge') or retention
         except (OSError, ValueError):
             pass
-        out['claude_code'] = {'sessions': len(cc), 'oldest': dt.date.fromtimestamp(times[0]).isoformat(),
-                              'newest': dt.date.fromtimestamp(times[-1]).isoformat(),
-                              'cleanupPeriodDays': keep if keep is not None else '30 (default)',
-                              'keeps_a_year': bool(keep and keep >= 366),
-                              'days_of_logs': (dt.date.today() - dt.date.fromtimestamp(times[0])).days}
-    cx = glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True) + \
-        glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
-    if cx:
-        dates = sorted(m.group(1) for f in cx for m in [re.search(r'rollout-(\d{4}-\d{2}-\d{2})', f)] if m)
-        out['codex'] = {'sessions': len(cx), 'oldest': dates[0] if dates else None, 'newest': dates[-1] if dates else None}
+        info = {
+            'installed': True, 'sessions': len(gc),
+            'oldest': dt.date.fromtimestamp(times[0]).isoformat(),
+            'newest': dt.date.fromtimestamp(times[-1]).isoformat(),
+            'sessionRetention': retention,
+        }
+        if os.path.exists(gem_inst):
+            info['instruction_file'] = short_path(gem_inst)
+        out['gemini_cli'] = info
+
+    # Desktop / IDE apps (informational for onboarding)
+    app_checks = {
+        'chatgpt_desktop': [
+            '/Applications/ChatGPT.app',
+            os.path.join(HOME, 'Library', 'Application Support', 'com.openai.chat'),
+        ],
+        'claude_desktop': [
+            '/Applications/Claude.app',
+            os.path.join(HOME, 'Library', 'Application Support', 'Claude'),
+        ],
+        'cursor': [
+            os.path.join(HOME, '.cursor'),
+            os.path.join(HOME, 'Library', 'Application Support', 'Cursor'),
+        ],
+    }
+    for name, paths in app_checks.items():
+        if any(os.path.exists(p) for p in paths):
+            out['other_apps'][name] = True
+
+    # Saved monthly summaries & prior plans
     if os.path.isdir(SNAP_DIR):
         out['saved_months'] = sorted(f[:-5] for f in os.listdir(SNAP_DIR) if f.endswith('.json'))
+    if os.path.isdir(OUT_DIR):
+        out['saved_plans'] = sorted(short_path(p) for p in glob.glob(os.path.join(OUT_DIR, 'plan-*.md')))
+
+    # Quick sample of recent project folder names (helps onboarding spot personal folders like "family")
+    proj_seen = {}
+    for d in glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*')):
+        base = os.path.basename(d)
+        m = re.search(r'-(?:Projects|projects|Code|code|repos|workspace)-(.+)$', base)
+        if m:
+            name = m.group(1)
+            if len(name) <= 36 and 'scratchpad' not in name.lower() and not re.search(r'[0-9a-f]{8}-[0-9a-f]{4}', name):
+                try:
+                    proj_seen[name] = max(proj_seen.get(name, 0), os.path.getmtime(d))
+                except OSError:
+                    proj_seen.setdefault(name, 0)
+    out['recent_projects'] = [k for k, _ in sorted(proj_seen.items(), key=lambda kv: -kv[1])][:20]
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--period', help='YYYY-MM, YYYY, month (this month to date) or year (this year to date)')
-    ap.add_argument('--detect', action='store_true', help='list what is on this computer')
+    ap.add_argument('--detect', action='store_true', help='list AI tools, logs, memories and plans on this computer')
     ap.add_argument('--git', action='store_true', help='count your git commits too')
     ap.add_argument('--no-save', action='store_true', help="don't save month summaries")
     ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out (e.g. personal folders in work-only mode)')
@@ -475,7 +826,12 @@ def main():
     kind, start, end, label = parse_period(a.period, now)
     skip = [x.strip() for x in a.skip_projects.split(',') if x.strip()]
     r = Reader(start, end, skip)
-    src = {'claude_code': r.claude(), 'codex': r.codex()}
+    src = {
+        'claude_code': r.claude(),
+        'codex': r.codex(),
+        'antigravity': r.antigravity(),
+        'gemini_cli': r.gemini_cli(),
+    }
 
     months, used = {}, {}
     for mo in months_between(start, end):
@@ -496,16 +852,22 @@ def main():
     hmax = max(t['hours']) or 1
     span = (end.date() - start.date()).days + (0 if (end.hour, end.minute, end.second, end.microsecond) == (0, 0, 0, 0) else 1)
     res = {
-        'period': {'kind': kind, 'label': label, 'start': start.date().isoformat(),
-                   'end': (end - dt.timedelta(seconds=1)).date().isoformat(), 'to_date': end < (
-                       dt.datetime(start.year + 1, 1, 1, tzinfo=start.tzinfo) if kind == 'year' else
-                       dt.datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=start.tzinfo)),
-                   'days_in_period': span},
+        'period': {
+            'kind': kind, 'label': label, 'start': start.date().isoformat(),
+            'end': (end - dt.timedelta(seconds=1)).date().isoformat(),
+            'to_date': end < (
+                dt.datetime(start.year + 1, 1, 1, tzinfo=start.tzinfo) if kind == 'year' else
+                dt.datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=start.tzinfo)
+            ),
+            'days_in_period': span,
+        },
         'sources': src, 'months_from': used,
-        'totals': {'prompts_you_typed': t['prompts'], 'sessions': t['sessions'], 'active_days': len(days),
-                   'longest_streak_days': streak(days),
-                   'busiest_day': {'date': busiest[0], 'prompts': busiest[1]} if busiest else None,
-                   'by_agent': dict(t['agents'].most_common())},
+        'totals': {
+            'prompts_you_typed': t['prompts'], 'sessions': t['sessions'], 'active_days': len(days),
+            'longest_streak_days': streak(days),
+            'busiest_day': {'date': busiest[0], 'prompts': busiest[1]} if busiest else None,
+            'by_agent': dict(t['agents'].most_common()),
+        },
         'hours_0_to_100': [round(h / hmax * 100) for h in t['hours']],
         'peak_hour': t['hours'].index(max(t['hours'])) if t['prompts'] else None,
         'weekdays_mon_first': t['weekdays'],

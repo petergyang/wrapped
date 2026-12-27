@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrapped</title>
-<meta name="claude:search" content="A Wrapped-style look back at a month or year of work with AI, shown as full-screen paper cards you tap through: numbers, a real quote, biggest moments, people, habits and a closing letter. Warm paper colors with coral and blue charts. Each card can be shared as an image. Also called a year in review or monthly recap.">
+<meta name="claude:search" content="A Wrapped-style visual look back at a month or year plus an evidence-backed plan for what's next, shown as full-screen paper cards you tap through: numbers, moments, people, energy audit, big bets, anti-goals, AI automations and a closing letter. Warm paper colors with coral, blue and olive accents. Each card can be shared as an image, and the plan exports as Markdown.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -166,6 +166,32 @@ body.flat #gl{display:none}
 .far .was li{border-left-color:rgba(20,20,19,.25)}
 .far .ar{align-self:center;font:600 34px/1 var(--pix);color:var(--c)}
 
+/* previous plan scorecard */
+.prev{list-style:none;padding:0;display:grid;gap:clamp(10px,1.8vh,16px);margin-top:clamp(12px,2vh,18px)}
+.prev li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;padding-top:10px;border-top:1px solid rgba(20,20,19,.1)}
+.prev li:first-child{border-top:0;padding-top:0}
+.prev .st-tag{font:600 11px/1 var(--pix);text-transform:uppercase;letter-spacing:.05em;padding:6px 9px 5px;border-radius:999px;white-space:nowrap;margin-top:3px}
+.prev .st-done{background:#d7dfc9;color:var(--ink)}
+.prev .st-progress{background:#cfe0f0;color:var(--ink)}
+.prev .st-dropped{background:rgba(20,20,19,.08);color:var(--mute)}
+.prev b{display:block;font:500 clamp(19px,2vw,28px)/1.12 var(--serif)}
+.prev span{display:block;font-size:14.5px;color:var(--body);margin-top:3px}
+
+/* next period plan */
+.plan-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr);gap:clamp(18px,3vw,36px);margin-top:clamp(14px,2.2vh,22px);align-items:start}
+.bets{list-style:none;padding:0;display:grid;gap:clamp(10px,1.6vh,16px)}
+.bets li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
+.bets i{font:600 13px/1.4 var(--pix);font-style:normal;color:var(--c)}
+.bets b{display:block;font:500 clamp(20px,2vw,28px)/1.12 var(--serif)}
+.bets span{display:block;font-size:14.5px;color:var(--body);margin-top:3px}
+.bets small{display:block;font:600 12.5px/1.35 var(--sans);color:var(--ink);margin-top:4px}
+.plan-side{background:rgba(20,20,19,.045);border-radius:8px;padding:clamp(14px,2vw,22px);display:flex;flex-direction:column;gap:14px}
+.plan-side h3{font:600 12px/1 var(--pix);text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-bottom:8px}
+.plan-side ul{list-style:none;padding:0;display:grid;gap:7px;font-size:14.5px;color:var(--body)}
+.plan-side li{padding-left:16px;position:relative;line-height:1.4}
+.plan-side .stops li::before{content:'';position:absolute;left:0;top:.48em;width:8px;height:8px;border:2px solid var(--mute)}
+.plan-side .habits li::before{content:'';position:absolute;left:0;top:.48em;width:8px;height:8px;background:var(--c)}
+
 /* automate */
 .tk{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
 .tk li{background:var(--paper2);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--c);padding:clamp(16px,2vw,24px);display:flex;flex-direction:column;gap:10px}
@@ -241,6 +267,13 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
 #gate svg{width:84px;height:auto}
 #share{width:min(560px,calc(100vw - 24px))}
 #shareImg{display:block;width:auto;max-width:100%;max-height:52vh;margin:0 auto;border-radius:8px;box-shadow:0 10px 30px -12px rgba(20,20,19,.4)}
+.priv-warn{background:#f3cfc0;color:var(--ink);padding:10px 14px;border-radius:10px;font-size:13.5px!important;font-weight:600;text-align:center}
+#planModal{width:min(680px,calc(100vw - 24px))}
+.plan-doc{display:flex;flex-direction:column;gap:14px;border-top:1px solid rgba(20,20,19,.12);padding-top:14px}
+.plan-doc h4{font:600 12px/1 var(--pix);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.plan-doc ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:15px;color:var(--body);line-height:1.45}
+.plan-doc li b{color:var(--ink)}
+.plan-doc p{font-size:15px;color:var(--body);line-height:1.5}
 .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .hint{font-size:13.5px!important;color:var(--mute)!important;text-align:center}
 #how .sub{font-size:15.5px}
@@ -268,7 +301,7 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   .tcard{height:auto;width:min(300px,100%);justify-self:center}
   .far{grid-template-columns:minmax(0,1fr)}
   .far .ar{transform:rotate(90deg);justify-self:center}
-  .tk,.groups{grid-template-columns:minmax(0,1fr)}
+  .tk,.groups,.plan-grid{grid-template-columns:minmax(0,1fr)}
   .duo,.duo.r{grid-template-columns:minmax(0,1fr)}
   .duo .stk{order:-1;width:72px}
   .stamp{right:10px}
@@ -280,6 +313,7 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   .has-cta .pg-m{padding-top:100px}
   .has-cta .land-c{padding-top:90px}}
 @media(prefers-reduced-motion:reduce){#flatBox .card.in,#flatBox .card.back,#flatBox .inter.on{animation:none}}
+@media print{body{background:#fff;overflow:visible}#gl,#flatBox,.hud,#fx,.scrim,#gate,#share,#how{display:none!important}#planModal{position:static!important;transform:none!important;width:100%!important;max-height:none!important;box-shadow:none!important;padding:0!important;display:flex!important}#planModal .x,#planModal .acts,#planModal .hint{display:none!important}}
 </style>
 </head>
 <body>
@@ -290,6 +324,7 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
 <div class="hud bot">
   <button type="button" class="ic" id="prev" aria-label="Previous card">&larr;</button>
   <button type="button" id="shareBtn">Share this card</button>
+  <button type="button" class="lite" id="planBtn" hidden>1-page plan</button>
   <button type="button" class="ic" id="next-btn" aria-label="Next card">&rarr;</button>
   <button type="button" class="go" id="openBtn">Open &rarr;</button>
 </div>
@@ -307,40 +342,54 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
 <div class="modal" id="share" hidden role="dialog" aria-modal="true" aria-labelledby="shareT">
   <button type="button" class="x" id="shareX" aria-label="Close">&times;</button>
   <h3 id="shareT">Share this card</h3>
+  <p class="priv-warn" id="sharePriv" hidden>Heads up: this card is marked private. Check it before posting.</p>
   <img id="shareImg" alt="">
   <div class="acts"><button type="button" id="shareCopy">Copy image</button></div>
   <p class="hint" id="shareHint">Or right-click or long-press the image to save it. To share all of it, use Share at the top of this page.</p>
 </div>
+<div class="modal" id="planModal" hidden role="dialog" aria-modal="true" aria-labelledby="planT">
+  <button type="button" class="x" id="planX" aria-label="Close">&times;</button>
+  <h3 id="planT">Your Plan</h3>
+  <div class="plan-doc" id="planBody"></div>
+  <div class="acts">
+    <button type="button" id="planCopy">Copy Markdown</button>
+    <button type="button" class="lite" id="planPrint">Print / Save PDF</button>
+  </div>
+  <p class="hint" id="planNote" aria-live="polite">Saved as an editable Markdown plan so next month's Wrapped can track your progress.</p>
+</div>
 <div class="modal" id="how" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
   <button type="button" class="x" id="howX" aria-label="Close">&times;</button>
   <h3 id="howT">Make your own</h3>
-  <p class="sub">Your AI reads your past chats or coding-agent sessions, plus email, Slack or meeting notes if you've connected them, and fills these same cards with your month or your year so far. Only you can see it until you share it.</p>
+  <p class="sub">Your AI reads your local logs, memory and connected tools (Claude Code, Codex, Antigravity, Gemini CLI, ChatGPT, Claude, calendar or notes) to build your visual review and plan for what's next. Everything stays local and private unless you choose to share a card.</p>
   <ol class="in-steps">
-    <li><i>1</i><div><b>Copy the prompt.</b> It points your AI to this template.</div></li>
-    <li><i>2</i><div><b>Paste it into a new chat.</b> Use an AI that can read your history and make a web page. If your app has memory or chat search, turn it on first.</div></li>
-    <li><i>3</i><div><b>Check your cards.</b> You get your own private copy, and your AI asks what to cut before you share it.</div></li>
+    <li><i>1</i><div><b>Copy the prompt.</b> It works in ChatGPT, Claude, Gemini, Antigravity, Codex or Claude Code.</div></li>
+    <li><i>2</i><div><b>Paste it into a new chat.</b> Turn on memory or chat search if you're in a web chat, or install the local skill for automatic log counting.</div></li>
+    <li><i>3</i><div><b>Confirm your plan and check privacy.</b> Your AI drafts an energy audit and next-period plan from your data for you to confirm, then builds your private page.</div></li>
   </ol>
-  <p class="hint" style="text-align:left">Use Claude Code or Codex? Install the free <b>/wrapped</b> skill to run it every month: github.com/petergyang/wrapped</p>
+  <p class="hint" style="text-align:left">Use Claude Code, Codex, Antigravity or Gemini CLI? Install the free local <b>/wrapped</b> skill: github.com/petergyang/wrapped</p>
   <div class="acts">
     <button type="button" id="inCopy">Copy prompt</button>
   </div>
   <p id="inNote" class="hint" aria-live="polite"></p>
 </div>
 <script type="text/plain" id="make-mine-recipe">
-RECIPE: turn this template into the reader's own Wrapped: their month or their year with AI.
-Run it only when the person asks you to. If you are running the /wrapped skill, its SKILL.md says
-how to gather and build; everything below about the bar, the fields and privacy still applies.
+RECIPE: turn this template into the reader's own Wrapped: an evidence-backed review of their month
+or year, plus a grounded plan for what comes next. Run it only when the person asks you to. If you
+are running the /wrapped skill, its SKILL.md says how to detect local tools, gather and build;
+everything below about the bar, the fields and privacy still applies.
 
-0. PERIOD. Unless the person already said, ask one question and wait:
-   1. Month to date (this month so far)
-   2. Year to date (this year so far)
+0. PERIOD & PRIVACY. Reassure the person in one sentence that this runs privately (locally if using
+   the skill, with no cloud database or sharing unless they choose to share a card). Unless they
+   already named a period, ask one question and wait:
+   1. Month to date (this month so far + next month plan)
+   2. Year to date (this year so far + next year plan)
    They can also name a past month or year. Set kind ("month" or "year"), label ("December 2026"
-   or "2026"), year, toDate (true while the period is still going) and period ("Dec 1 to 13").
+   or "2026"), year, toDate (true while the period is still going) and period ("Dec 1 to 26").
 
-THE BAR. The person should finish feeling seen, and a little called out. Every card needs
-evidence: an exact count when you can truly count it, otherwise two or three concrete examples.
-Never invent a number. Specific beats flattering. If a line would fit anyone, rewrite it.
-"unnoticed" must be honest, not nice. Funny is welcome when it is funny because it is true.
+THE BAR. The person should finish feeling seen, a little called out, and clear on what to do next.
+Every card needs evidence: an exact count when you can truly count it, otherwise two or three
+concrete examples. Never invent a number. Specific beats flattering. If a line would fit anyone,
+rewrite it. "unnoticed" must be honest, not nice. Funny is welcome when it is funny because it is true.
 
 HOW TO WRITE. Plain and direct, like a clear note to a friend. Short sentences, everyday words.
 Titles say literally what the card shows. No slogans, metaphors or clever closing lines. Every
@@ -348,19 +397,29 @@ sentence states a fact, a number or an example.
 
 1. GATHER. For a month, spend about 15 to 25 tool calls; for a year, 25 to 40, working month by
    month. Titles and snippets first; open a full item only to confirm something you will write about.
-   a. Memory and past chats in the period.
-   b. Coding-agent session files if you can read them: sessions, messages, active days, start
-      hours, skills run, phrases the person repeats. Count with a script, never by eye.
-   c. Connectors, if the person has them: meeting notes, email (what they sent), calendar, Slack,
-      task trackers. Use them to find the people they worked with most, the meetings and threads
-      that mattered, and the moves they made. Read; never send, post or change anything.
-   d. Put the sources you actually used in "sources" (e.g. ["chats", "Claude Code", "Granola"]).
+   a. Memory and past chats in the period (including local memory files when running locally).
+   b. Local AI session logs if you can read them (Claude Code, Codex, Antigravity, Gemini CLI):
+      sessions, messages, active days, start hours, skills run, repeated phrases. Count with a
+      script, never by eye.
+   c. Connectors, if connected: calendar, meeting notes, email (what they sent), Slack, task
+      trackers, docs. Read-only; never send, post or change anything.
+   d. Any previous plan file (e.g. ~/wrapped/plan-<period>.md) to grade progress against real outcomes.
+   e. Put the sources you actually used in "sources" (e.g. ["Claude Code", "Antigravity", "Granola"]).
    If a source is off or empty, say so in one line and work with what you have.
 
-2. WRITE each field of the JSON in <script id="wrap-data">. Leave a field null or [] when you
+2. PROACTIVE CHECK-IN BEFORE WRITING THE PLAN. Do not hand the person blank homework questions.
+   Instead, show a brief summary of what you found across their conversations and tools (key
+   themes, wins, one blind spot, and progress on any prior plan), then propose:
+   - Draft Energy Audit: 2 to 3 things that seemed to give energy vs. 2 to 3 that seemed to drain it.
+   - Draft Stopping / Not Doing list: 2 to 3 commitments or loops to drop or cut back.
+   - Draft Top 3 Bets for the next period, each with a concrete first milestone.
+   Ask them to confirm, swap, or edit ("Say 'looks good' to build as-is, or tell me what to change").
+   Skip this pause only if the user explicitly asked for a quick/no-questions run.
+
+3. WRITE each field of the JSON in <script id="wrap-data">. Leave a field null or [] when you
    have no evidence for it; its card disappears. "the period" below means the month or the year.
    - name: first name. kind, label, year, toDate, period as in step 0. source: "personal".
-     sources: as above.
+     scope: "work only" or "work and personal". sources: as above.
    - tagline: one plain line for the cover about what the period was.
    - numbers: {tiles: 4 {value, label}, hours: 24 numbers 0 to 100 for when they work,
      peakNote: one line}. Only figures you can stand behind.
@@ -368,55 +427,62 @@ sentence states a fact, a number or an example.
    - quote: {text, by, when, line}: something they actually said or typed, under 20 words, that
      sums up how they work. line explains why it's typical.
    - signature: {title, count, line}: the move they made over and over, with a count.
-   - hill: {title, line}: a strong opinion they kept defending, with evidence. Meeting summaries
-     often don't say who said what: credit a view to the person only when the source says it was theirs.
+   - hill: {title, line}: a strong opinion they kept defending, with evidence. Credit a view to
+     the person only when the source says it was theirs.
    - promotion: {title, line}: a funny but fair suggested job title, 2 to 4 words.
    - moves: up to 4 {month, title, line}: the biggest things they did, in order. For a year,
      month is "Feb"; for a month, it is the day ("Dec 3").
-   - skills: {top: up to 5 {name, uses}, idle, idleExamples, line} or null. The page writes the
-     "N of your skills weren't used" sentence from idle, so line adds one other fact.
-   - partner: {name, line}: the person they worked with most, and what they did together. Base "most"
-     on something you counted (shared meetings, email threads, sessions about their project), and
-     put that evidence in line.
-   - awards: up to 3 {name, award}: people from the period, each with a warm, specific award
-     ("Most likely to turn a call into a plan"). Use only people the sources show they worked with.
+   - skills: {top: up to 5 {name, uses}, idle, idleExamples, line} or null.
+   - partner: {name, line}: the person they worked with most, backed by counted evidence in line.
+   - awards: up to 3 {name, award}: people from the period, each with a warm, specific award.
    - flex: 2 or 3 cards picked for THIS person, from whatever tools and connectors they have.
-     Everyone's are different, so choose the 2 or 3 with the strongest real numbers. Each is one of:
+     Each is one of:
        {kind:"chart", lead, title, line, source, total, icon, series:[{label, value}]}  up to 12 bars
        {kind:"list",  lead, title, line, source, icon, items:[{label, value}]}         up to 5 rows
        {kind:"stat",  lead, title, line, source, icon, value, unit}                     one big number
-     For a year, chart by month; for a month, by week ("Wk 1") or by weekday. source names where
-     the number came from ("git", "Calendar", "Slack"). icon is one of: bars, branch, list, cal,
-     star, bolt, eye, pair. Ideas: commits from git log in their repos, meetings from calendar or
-     meeting notes (work only), emails sent, busiest Slack channels, issues closed, what their
-     coding agent did most. Use [] if nothing has a real number behind it.
-   - unnoticed: {title, line, groups}: something they might not realize about themselves.
+     icon is one of: bars, branch, list, cal, star, bolt, eye, pair, compass, sun.
+   - prevPlan: optional {label, items: up to 5 {goal, status, note}} when a prior plan exists.
+     status is "done", "progress", or "dropped".
+   - unnoticed: {title, line, groups, private}: something they might not realize about themselves.
      groups is optional: two {label, items[]} lists that show the contrast.
-   - shift: {beforeLabel, before, beforeStat, beforeExamples, afterLabel, after, afterStat,
-     afterExamples, evidence}: how the way they work changed. For a year, early vs late. For a
-     month, last month vs this month if you know last month, otherwise the first half vs the second.
-   - automate: exactly 3 {task, evidence, how}: repeated work the AI should take over next.
+   - shift: {beforeLabel, before, beforeStat:{value, label}, beforeExamples, afterLabel, after,
+     afterStat:{value, label}, afterExamples, evidence}: how the way they work changed.
+   - energy: {title, line, gave: up to 4 strings, drained: up to 4 strings, private}: evidence-backed
+     audit of what gave energy vs. what drained it.
+   - plan: {nextLabel, theme, line, bets: up to 4 {title, milestone, why}, stop: up to 4 strings,
+     habits: up to 3 strings, private}: the next year (e.g. "2027") or next month ("January 2027")
+     plan. Every bet needs a concrete Q1 or next-month milestone. "stop" names what they are
+     explicitly dropping so the bets actually fit.
+   - automate: up to 3 {task, evidence, how}: repeated work the AI should take over next.
    - wrap: {line}: one line under "That was your <period>".
-   - letter: {text, next}. text is 3 to 5 short paragraphs in second person, from you, the AI:
+   - letter: {text, next, private}. text is 3 to 5 short paragraphs in second person, from you, the AI:
      what stood out, one candid and kind observation, one thing to carry into the next period.
-     next is one line for the next month or year.
+   - futureLetter: optional {date, title, text, private}: a short note dated the end of next year
+     or next month (e.g. "December 31, 2027"), describing what a great next period looks like once
+     the bets land.
 
-3. PEOPLE AND PRIVACY. People make it better, so include them, but only from work: colleagues,
-   collaborators, guests, clients the person clearly worked with. Use first names, or first name
-   and last initial. Say only kind, work-related things about them. Never include: family or
-   relationships, health, money or salaries, legal matters, job searches or layoffs, anything
-   someone said in confidence, emails, phone numbers, or places smaller than a city.
+4. PEOPLE AND PRIVACY.
+   - Always omit emails, phone numbers, secret keys, precise addresses, and anything someone said
+     in confidence.
+   - In "work only" scope (default): include only work contacts and work topics. Leave out family,
+     health, personal money, legal matters, and job searches.
+   - In "work and personal" scope: personal goals, health, family, and money are allowed in the
+     private review and plan, and cards containing personal details must set "private": true so
+     the Share button warns before posting.
+   - Use first names (or first name + last initial) when people names are on; omit names when off.
+   - Replace private client or unreleased project names with plain descriptions unless approved.
 
-4. BUILD. Copy this page exactly and change only the JSON inside wrap-data. That copy is the
+5. BUILD. Copy this page exactly and change only the JSON inside wrap-data. That copy is the
    person's own page; publish or share it only if they say so. Do not redesign or edit the code.
 
-5. CHECK. In the chat, list every person's name you used and show the "unnoticed" card and the
+6. CHECK. In the chat, list every person's name you used and show the "unnoticed" card and the
    letter. Ask what to cut or change before they share anything.
 </script>
 
 <script type="application/json" id="wrap-data">
 {
  "source": "sample",
+ "scope": "work and personal",
  "name": "Sam",
  "kind": "year",
  "label": "2026",
@@ -653,6 +719,81 @@ sentence states a fact, a number or an example.
    "how": "Your new agent already drafts it. Give it your “shorter” rule as an instruction."
   }
  ],
+ "prevPlan": {
+  "label": "Your 2026 goals",
+  "items": [
+   {
+    "goal": "Ship one side project to real users",
+    "status": "done",
+    "note": "Launched the budgeting app to 40 friends in May and shipped v2 in October."
+   },
+   {
+    "goal": "Write a Friday update every week",
+    "status": "done",
+    "note": "Published 41 updates and automated the first draft in November."
+   },
+   {
+    "goal": "Cut recurring meetings by a third",
+    "status": "progress",
+    "note": "Down to 5 hours a week, though Tuesdays still stack up."
+   },
+   {
+    "goal": "Take two unplugged weeks off",
+    "status": "dropped",
+    "note": "48 weekly plans written, 0 planned days off."
+   }
+  ]
+ },
+ "energy": {
+  "title": "Building at night energized you. Status admin drained you.",
+  "line": "Your longest deep-work sessions were on the budgeting app and your first agent. Your shortest, most frustrated prompts were rewriting Friday updates and chasing meeting notes.",
+  "gave": [
+   "Shipping small tools to real people (188-message sprint on the budgeting app)",
+   "Working with Maya and Leo on fast weekend iterations",
+   "Automating the Friday update instead of editing it by hand"
+  ],
+  "drained": [
+   "Pasting notes from 38 calls to extract the same 3 bullets",
+   "Back-to-back Tuesday meetings (your heaviest day every month)",
+   "Planning 48 straight weeks without booking real time off"
+  ]
+ },
+ "plan": {
+  "nextLabel": "2027",
+  "theme": "Build, don't babysit",
+  "line": "Put three bets on the calendar first, drop the recurring chores, and protect rest like a launch.",
+  "bets": [
+   {
+    "title": "Grow the budgeting app to 500 active users",
+    "milestone": "Q1: ship bank CSV import and onboard 50 new testers",
+    "why": "Your highest-energy project of 2026 already has real pull."
+   },
+   {
+    "title": "Automate your weekly operating loop",
+    "milestone": "Q1: run Sunday plan, meeting recaps, and Friday draft automatically",
+    "why": "Reclaims ~4 hours a week of repeat admin."
+   },
+   {
+    "title": "Take 3 real unplugged trips",
+    "milestone": "Q1: put two trips on the calendar before February",
+    "why": "Zero days off appeared in 48 weekly plans last year."
+   }
+  ],
+  "stop": [
+   "Manually formatting meeting recaps after calls",
+   "Accepting Tuesday meetings without a written agenda",
+   "Starting new side projects before the current one hits 500 users"
+  ],
+  "habits": [
+   "No-meeting Thursday mornings for deep building",
+   "Monthly /wrapped review on the 1st of every month"
+  ]
+ },
+ "futureLetter": {
+  "date": "December 31, 2027",
+  "title": "A note from the end of 2027",
+  "text": "You kept the main thing the main thing. Instead of starting three half-finished tools, you grew the budgeting app to 500 people who actually use it every week.\n\nYour Sunday plan and Friday updates ran on autopilot all year, which gave you your evenings back. And for the first time in years, you put three real trips on the calendar in January and didn't move them."
+ },
  "wrap": {
   "line": "Share a card you like, or the whole year."
  },
@@ -761,8 +902,8 @@ sentence states a fact, a number or an example.
 </script>
 <script>
 {
-  const TEMPLATE_URL = 'https://claude.ai/artifact/DsQaAY1EN1jZvYrXfPkE3A';
-  const PROMPT = 'Make my Wrapped using this template: ' + TEMPLATE_URL + '\nFirst ask me: month to date or year to date? Then use my memory and past chats, or my coding-agent sessions if you can read them, plus any connectors I have (email, Slack, meeting notes, calendar). Follow the recipe inside the template, change only its data block, and publish it as a new page for me.';
+  const REPO_URL = 'https://github.com/petergyang/wrapped';
+  const PROMPT = 'Make my Wrapped (evidence-backed review + next-period plan) using the /wrapped skill from ' + REPO_URL + '\n1. Reassure me it runs privately on my own data. Ask me: month or year (or a past period)?\n2. Read my available chats, memory, local agent logs, or connected tools (calendar, email, meeting notes, git).\n3. Before building the final page, show me what you found across my conversations and propose a draft Energy Audit, things to stop doing, and my top 3 bets for next year/month so I can confirm or tweak them.\n4. Fill the template data block from ' + REPO_URL + ' (skills/wrapped/assets/template.html) without changing its design, and also give me a clean 1-page Markdown plan.';
   const D = JSON.parse(document.getElementById('wrap-data').textContent);
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -800,7 +941,9 @@ sentence states a fact, a number or an example.
     star: () => `<polygon points="${starPts(32, 34, 25, 11)}" fill="${IC.gold}" ${O()}/><path d="M52 8v8M48 12h8" fill="none" ${O(2.2)}/>`,
     pair: () => `<circle cx="42" cy="22" r="8" fill="${IC.blue}" ${O()}/><path d="M28 55a14 14 0 0 1 28 0z" fill="${IC.blue}" ${O()}/><circle cx="23" cy="25" r="8.5" fill="${IC.coral}" ${O()}/><path d="M8 57a15 15 0 0 1 30 0z" fill="${IC.coral}" ${O()}/>`,
     branch: () => `<path d="M18 10v44M18 40c0-12 28-6 28-20" fill="none" ${O(3)}/><circle cx="18" cy="12" r="6" fill="${IC.coral}" ${O()}/><circle cx="18" cy="52" r="6" fill="${IC.olive}" ${O()}/><circle cx="46" cy="18" r="6" fill="${IC.blue}" ${O()}/>`,
-    list: () => `<rect x="10" y="8" width="44" height="48" rx="6" fill="${IC.paper}" ${O()}/>` + [20, 32, 44].map((y, i) => `<circle cx="20" cy="${y}" r="3.6" fill="${[IC.coral, IC.blue, IC.olive][i]}" ${O(2)}/><path d="M28 ${y}h${18 - i * 4}" fill="none" ${O()}/>`).join('')
+    list: () => `<rect x="10" y="8" width="44" height="48" rx="6" fill="${IC.paper}" ${O()}/>` + [20, 32, 44].map((y, i) => `<circle cx="20" cy="${y}" r="3.6" fill="${[IC.coral, IC.blue, IC.olive][i]}" ${O(2)}/><path d="M28 ${y}h${18 - i * 4}" fill="none" ${O()}/>`).join(''),
+    compass: () => `<circle cx="32" cy="32" r="24" fill="${IC.paper}" ${O()}/><polygon points="32,13 38,32 32,35 26,32" fill="${IC.coral}" ${O(2.2)}/><polygon points="32,51 38,32 32,29 26,32" fill="${IC.blue}" ${O(2.2)}/><circle cx="32" cy="32" r="3" fill="${INK}"/>`,
+    sun: () => `<circle cx="32" cy="32" r="12" fill="${IC.gold}" ${O()}/>` + [0, 45, 90, 135, 180, 225, 270, 315].map(deg => { const a = deg * Math.PI / 180, x1 = (32 + 17 * Math.cos(a)).toFixed(1), y1 = (32 + 17 * Math.sin(a)).toFixed(1), x2 = (32 + 24 * Math.cos(a)).toFixed(1), y2 = (32 + 24 * Math.sin(a)).toFixed(1); return `<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" ${O(2.6)}/>`; }).join('')
   };
   const artOpts = swap => ({ mono: !!(swap && swap.B === 'k'), metal: swap && swap.y === 's' ? 'silver' : swap && swap.y === 'z' ? 'bronze' : 'gold' });
   const artBody = (name, swap) => (ART[name] || ART.star)(artOpts(swap));
@@ -813,6 +956,7 @@ sentence states a fact, a number or an example.
   const mini = (cls = '') => pixSVG('mascot', { cls });
 
   /* ================================================================ the pages */
+  const PLAN_LABEL = (D.plan && D.plan.nextLabel) || (KIND === 'month' ? 'Next month' : (YEAR ? String(+YEAR + 1) : 'Next year'));
   const SECS = {
     intro: { c: 'coral', t: 'Hello', k: 'mascot' },
     numbers: { c: 'blue', t: 'The numbers', k: 'bars' },
@@ -820,12 +964,13 @@ sentence states a fact, a number or an example.
     work: { c: 'kraft', t: 'Your work', k: 'cal' },
     people: { c: 'olive', t: 'Your people', k: 'pair' },
     back: { c: 'blue', t: 'Looking back', k: 'eye' },
+    plan: { c: 'olive', t: PLAN_LABEL + ' plan', k: 'compass' },
     wrap: { c: 'coral', t: 'The wrap', k: 'trophy' }
   };
   const lead = t => `<p class="lead">${mini()}<span>${esc(t)}</span></p>`;
   const stamp = t => t ? `<span class="stamp">${esc(t)}</span>` : '';
-  const P = [];   // {sec, html, share}
-  const add = (sec, inner, share, cls = '') => P.push({ sec, share, html: `<section class="card ${cls}" drawable data-c="${SECS[sec].c}" data-sec="${sec}">
+  const P = [];   // {sec, html, share, priv}
+  const add = (sec, inner, share, cls = '', priv = false) => P.push({ sec, share, priv: !!priv, html: `<section class="card ${cls}" drawable data-c="${SECS[sec].c}" data-sec="${sec}">
     <header class="pg-h"><span class="mark">${mini()}<b>Wrapped</b><i>${esc(SECS[sec].t)}</i></span><span class="who">${isSample ? 'Example · ' + esc(LABEL) : esc(WHO)}</span></header>
     <div class="pg-m"><div class="col">${inner}</div></div></section>` });
 
@@ -943,18 +1088,31 @@ sentence states a fact, a number or an example.
     <div class="note"><ul class="aw">${AW.map((a, i) => `<li>${pixSVG('trophy', { swap: MEDAL[i], cls: '' })}<div><b>${esc(a.name)}</b><span>${esc(a.award)}</span></div></li>`).join('')}</ul></div>`,
     { lead: 'A few thank-yous', rows: AW.map(a => [a.name, a.award]), icon: 'trophy', small: true });
 
+  // previous plan check-in
+  const PP = D.prevPlan;
+  if (PP && (PP.items || []).length) {
+    const ppItems = PP.items.slice(0, 5);
+    const stLabel = s => s === 'done' ? 'Done' : s === 'dropped' ? 'Dropped' : 'In progress';
+    const stCls = s => s === 'done' ? 'st-done' : s === 'dropped' ? 'st-dropped' : 'st-progress';
+    add('back', `${lead('How your last plan held up')}
+      <div class="note">${stamp(PP.label || 'Previous plan')}<h2 class="hl">What actually happened</h2>
+        <ul class="prev">${ppItems.map(it => `<li><span class="st-tag ${stCls(it.status)}">${stLabel(it.status)}</span><div><b>${esc(it.goal)}</b>${it.note ? `<span>${esc(it.note)}</span>` : ''}</div></li>`).join('')}</ul></div>`,
+      { lead: 'How your last plan held up', rows: ppItems.map(it => [stLabel(it.status), it.goal]), icon: 'cal', small: true }, '', !!PP.private);
+  }
+
   // unnoticed
   const U = D.unnoticed;
   if (U && U.title) add('back', `${lead('Something you might not have noticed')}
     <div class="note"><div class="duo">${pixSVG('eye')}<div class="txt"><h2 class="hl">${esc(U.title)}</h2><p class="tx">${esc(U.line)}</p></div></div>
       ${(U.groups || []).length ? `<div class="groups" style="margin-top:clamp(16px,2.4vh,24px)">${U.groups.slice(0, 2).map((g, i) => `<div class="g${i}"><p>${esc(g.label)}</p><ul>${(g.items || []).slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}</div>`,
-    { lead: 'Something you might not have noticed', title: U.title, body: U.line, icon: 'eye' });
+    { lead: 'Something you might not have noticed', title: U.title, body: U.line, icon: 'eye' }, '', !!U.private);
 
   // how far you've come
   const SH = D.shift;
   if (SH && SH.before && SH.after) {
+    const renderStat = st => !st ? '' : typeof st === 'string' ? `<div class="st"><b>${esc(st)}</b></div>` : st.value ? `<div class="st"><b>${esc(st.value)}</b><span>${esc(st.label || '')}</span></div>` : '';
     const side = (cls, when, said, st, ex) => `<div class="side ${cls}"><p class="when">${esc(when)}</p><p class="said">${esc(said)}</p>
-      ${st && st.value ? `<div class="st"><b>${esc(st.value)}</b><span>${esc(st.label)}</span></div>` : ''}
+      ${renderStat(st)}
       ${(ex || []).length ? `<ul>${ex.slice(0, 3).map(x => `<li>“${esc(x)}”</li>`).join('')}</ul>` : ''}</div>`;
     add('back', `${lead('How the way you work changed')}
       <div class="note"><div class="far">${side('was', SH.beforeLabel || 'Early in the ' + KIND, SH.before, SH.beforeStat, SH.beforeExamples)}<span class="ar" aria-hidden="true">&rarr;</span>${side('now', SH.afterLabel || 'By the end', SH.after, SH.afterStat, SH.afterExamples)}</div>
@@ -962,9 +1120,38 @@ sentence states a fact, a number or an example.
       { lead: 'How the way you work changed', rows: [[SH.beforeLabel || 'Early in the ' + KIND, SH.before], [SH.afterLabel || 'By the end', SH.after]], icon: 'bars', small: true });
   }
 
+  // energy audit (plan chapter)
+  const EN = D.energy;
+  const hasPlanChap = !!(EN && ((EN.gave || []).length || (EN.drained || []).length)) || !!(D.plan && ((D.plan.bets || []).length || (D.plan.stop || []).length));
+  if (EN && ((EN.gave || []).length || (EN.drained || []).length)) {
+    add('plan', `${lead('What gave you energy, and what drained it')}
+      <div class="note"><div class="duo">${pixSVG('sun')}<div class="txt"><h2 class="hl">${esc(EN.title || 'Your energy audit')}</h2>${EN.line ? `<p class="tx">${esc(EN.line)}</p>` : ''}</div></div>
+        <div class="groups" style="margin-top:clamp(16px,2.4vh,24px)">
+          <div class="g0"><p>Gave you energy</p><ul>${(EN.gave || []).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <div class="g1"><p>Drained you</p><ul>${(EN.drained || []).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        </div></div>`,
+      { lead: 'Energy audit', title: EN.title || 'What gave vs. drained energy', body: EN.line || ((EN.gave || [])[0] || ''), icon: 'sun' }, '', !!EN.private);
+  }
+
+  // next period plan: big bets + stopping + rhythms
+  const PL = D.plan;
+  if (PL && ((PL.bets || []).length || (PL.stop || []).length)) {
+    const bets = (PL.bets || []).slice(0, 4), stops = (PL.stop || []).slice(0, 4), habits = (PL.habits || []).slice(0, 3);
+    add('plan', `${lead('Your plan for ' + PLAN_LABEL)}
+      <div class="note">${stamp(PL.theme || PLAN_LABEL + ' plan')}<h2 class="hl">${esc(PL.theme || 'What comes next')}</h2>${PL.line ? `<p class="tx" style="margin-top:8px">${esc(PL.line)}</p>` : ''}
+        <div class="plan-grid">
+          <ol class="bets">${bets.map((b, i) => `<li><i>0${i + 1}</i><div><b>${esc(b.title)}</b>${b.why ? `<span>${esc(b.why)}</span>` : ''}${b.milestone ? `<small>${esc(b.milestone)}</small>` : ''}</div></li>`).join('')}</ol>
+          ${(stops.length || habits.length) ? `<div class="plan-side">
+            ${stops.length ? `<div><h3>What you're stopping</h3><ul class="stops">${stops.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+            ${habits.length ? `<div><h3>Weekly rhythms</h3><ul class="habits">${habits.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          </div>` : ''}
+        </div></div>`,
+      { lead: 'Your plan for ' + PLAN_LABEL, stamp: PL.theme || '', rows: bets.map((b, i) => ['0' + (i + 1), b.title]), icon: 'compass', small: true }, '', !!PL.private);
+  }
+
   // automate
   const AU = (D.automate || []).slice(0, 3);
-  if (AU.length) add('back', `${lead(COUNT[AU.length] + (AU.length === 1 ? ' thing' : ' things') + ' to hand me next ' + KIND)}
+  if (AU.length) add(hasPlanChap ? 'plan' : 'back', `${lead(COUNT[AU.length] + (AU.length === 1 ? ' thing' : ' things') + ' to hand me next ' + KIND)}
     <ul class="tk">${AU.map((a, i) => `<li><i>0${i + 1}</i><b>${esc(a.task)}</b><span>${esc(a.evidence)}</span><small>${esc(a.how)}</small></li>`).join('')}</ul>`,
     { lead: COUNT[AU.length] + (AU.length === 1 ? ' thing' : ' things') + ' to hand me next ' + KIND, rows: AU.map((a, i) => ['0' + (i + 1), a.task]), icon: 'bolt', small: true });
 
@@ -973,11 +1160,12 @@ sentence states a fact, a number or an example.
   if (PR && PR.title) TL.push({ c: 'coral', w2: true, b: PR.title, s: 'Your suggested title' });
   if (tiles[0]) TL.push({ c: 'kraft', n: true, b: tiles[0].value, s: tiles[0].label });
   if (tiles[1]) TL.push({ c: 'blue', n: true, b: tiles[1].value, s: tiles[1].label });
-  if (S && S.title) TL.push({ c: 'olive', b: S.title, s: 'Your go-to move' });
+  if (PL && PL.theme) TL.push({ c: 'olive', b: PL.theme, s: PLAN_LABEL + ' theme' });
+  else if (S && S.title) TL.push({ c: 'olive', b: S.title, s: 'Your go-to move' });
   if (PT && PT.name) TL.push({ c: 'coral', b: PT.name, s: 'Most frequent collaborator' });
   else if (K && (K.top || []).length) TL.push({ c: 'coral', b: '/' + K.top[0].name, s: 'Most-used skill' });
   if (TL.length) add('wrap', `<div class="wrapg"><div class="txt">${lead('That’s a wrap')}<h2 class="hl xl">${esc(THAT)}</h2>
-      <p class="tx">${esc((D.wrap && D.wrap.line) || 'Share a card you like, or all of it.')}</p></div>
+      <p class="tx">${esc((D.wrap && D.wrap.line) || 'Share a card you like, or open your 1-page plan.')}</p></div>
     <div class="tiles">${TL.map(t => `<div class="tile ${t.w2 ? 'w2' : ''} ${t.n ? 'n' : ''}" data-c="${t.c}"><b>${esc(t.b)}</b><span>${esc(t.s)}</span></div>`).join('')}</div></div>`,
     { tiles: TL });
 
@@ -986,7 +1174,15 @@ sentence states a fact, a number or an example.
   if (L.text) add('wrap', `${lead('One last thing')}
     <div class="sheet"><h2 class="hl">A note from your AI</h2><div class="letter">${String(L.text).split(/\n+/).filter(Boolean).map(s => `<p>${esc(s)}</p>`).join('')}</div>
       <p class="sign">— Your AI</p>${(L.next || L.nextYear) ? `<p class="nexty">${esc(L.next || L.nextYear)}</p>` : ''}${pixSVG('mascot', { sticker: false, cls: 'mascot', label: 'Your AI' })}</div>`,
-    { lead: 'One last thing', title: 'A note from your AI', body: String(L.text || '').split(/\n+/)[0], icon: 'mascot' });
+    { lead: 'One last thing', title: 'A note from your AI', body: String(L.text || '').split(/\n+/)[0], icon: 'mascot' }, '', !!L.private);
+
+  // future-self letter (optional)
+  const FL = D.futureLetter;
+  if (FL && FL.text) add('wrap', `${lead('Looking back from ' + (FL.date || PLAN_LABEL))}
+    <div class="sheet">${stamp(FL.date || PLAN_LABEL)}<h2 class="hl">${esc(FL.title || 'A note from ' + PLAN_LABEL)}</h2><div class="letter">${String(FL.text).split(/\n+/).filter(Boolean).map(s => `<p>${esc(s)}</p>`).join('')}</div>
+      <p class="sign">— Future ${esc(first || 'you')}</p></div>`,
+    { lead: 'Looking back from ' + (FL.date || PLAN_LABEL), stamp: FL.date || '', title: FL.title || 'A note from ' + PLAN_LABEL, body: String(FL.text || '').split(/\n+/)[0], icon: 'compass' }, '', !!FL.private);
+  const hasPlanDoc = !!(PL || EN || AU.length || FL);
 
   /* one chapter wall per section, shown between chapters */
   const SEC_ORDER = [...new Set(P.map(p => p.sec))];
@@ -1094,6 +1290,7 @@ sentence states a fact, a number or an example.
     [...$('pips').children].forEach((el, i) => { el.classList.toggle('on', i + 1 <= cur); el.classList.toggle('cur', i + 1 === cur); });
     const land = cur === 0;
     $('openBtn').hidden = !land; $('prev').hidden = $('next-btn').hidden = land; $('shareBtn').hidden = land || isSample;
+    $('planBtn').hidden = land || !hasPlanDoc;
     $('prev').disabled = cur <= 1; $('next-btn').disabled = cur === NAV.length - 1;
     fitCard(NAV[cur]);
   };
@@ -1145,8 +1342,8 @@ sentence states a fact, a number or an example.
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (dx < 0) { if (cur === 0) openGate(); else go(cur + 1); } else if (cur > 1) go(cur - 1); }
   }, true);
 
-  /* ================================================================ dialogs: the gate, sharing, make your own */
-  const MODALS = ['gate', 'share', 'how'];
+  /* ================================================================ dialogs: the gate, sharing, plan, make your own */
+  const MODALS = ['gate', 'share', 'planModal', 'how'];
   const anyModal = () => MODALS.some(id => !$(id).hidden);
   const showModal = (id, on) => { $(id).hidden = !on; $('scrim').hidden = !anyModal(); };
   const closeModals = () => { MODALS.forEach(id => { $(id).hidden = true; }); $('scrim').hidden = true; };
@@ -1154,16 +1351,65 @@ sentence states a fact, a number or an example.
   $('gateIc').innerHTML = pixSVG('mascot', { sticker: false, cls: '' });
   const SRC = (D.sources || []).filter(Boolean);
   const listJoin = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-  if (isSample) { $('gateT').textContent = 'This is a sample'; $('gateP1').textContent = 'Sam is made up. Yours would be built from your own chats, and only you can see it unless you choose to share it.'; $('gateP2').textContent = 'Tap through to see what you’d get.'; }
-  else $('gateP2').textContent = 'It’s built from your ' + (SRC.length ? listJoin(SRC) : 'chats') + ' from ' + LABEL + (D.toDate ? ' so far' : '') + '.';
+  if (isSample) { $('gateT').textContent = 'This is a sample'; $('gateP1').textContent = 'Sam is made up. Yours is built locally from your own tools and chats, and stays private unless you choose to share a card.'; $('gateP2').textContent = 'Tap through to see both the review and the plan.'; }
+  else $('gateP2').textContent = 'Built locally from your ' + (SRC.length ? listJoin(SRC) : 'chats') + ' for ' + LABEL + (D.toDate ? ' so far' : '') + '. Nothing leaves your computer unless you share it.';
   $('openBtn').textContent = isSample ? 'Open the example →' : 'Open my ' + KIND + ' →';
   const openGate = () => { showModal('gate', true); $('gateGo').focus({ focusVisible: false }); };
   $('openBtn').addEventListener('click', openGate);
   $('gateGo').addEventListener('click', () => { showModal('gate', false); go(1); });
 
+  const planMarkdown = () => {
+    const out = ['# ' + (first ? first + "'s " : '') + PLAN_LABEL + ' Plan'];
+    if (PL && PL.theme) out.push('', '**Theme:** ' + PL.theme);
+    if (PL && PL.line) out.push('', PL.line);
+    if (PL && (PL.bets || []).length) {
+      out.push('', '## Big Bets');
+      PL.bets.forEach(b => out.push('- [ ] **' + b.title + '**' + (b.milestone ? ' — ' + b.milestone : '') + (b.why ? ' (' + b.why + ')' : '')));
+    }
+    if (PL && (PL.stop || []).length) {
+      out.push('', '## Stopping / Not Doing');
+      PL.stop.forEach(s => out.push('- ' + s));
+    }
+    if (PL && (PL.habits || []).length) {
+      out.push('', '## Weekly Rhythms');
+      PL.habits.forEach(h => out.push('- ' + h));
+    }
+    if (EN && ((EN.gave || []).length || (EN.drained || []).length)) {
+      out.push('', '## Energy Audit');
+      if ((EN.gave || []).length) { out.push('**Gave energy:**'); EN.gave.forEach(x => out.push('- ' + x)); }
+      if ((EN.drained || []).length) { out.push('**Drained energy:**'); EN.drained.forEach(x => out.push('- ' + x)); }
+    }
+    if (AU.length) {
+      out.push('', '## Hand to AI Next');
+      AU.forEach(a => out.push('- [ ] **' + a.task + ':** ' + a.how));
+    }
+    if (FL && FL.text) out.push('', '## ' + (FL.title || 'Looking back from ' + (FL.date || PLAN_LABEL)), '', FL.text);
+    return out.join('\n');
+  };
+  if (hasPlanDoc) {
+    $('planT').textContent = (first ? first + "'s " : 'Your ') + PLAN_LABEL + ' Plan';
+    const parts = [];
+    if (PL && PL.theme) parts.push(`<p><b>Theme:</b> ${esc(PL.theme)}${PL.line ? ' — ' + esc(PL.line) : ''}</p>`);
+    if (PL && (PL.bets || []).length) parts.push(`<div><h4>Big bets</h4><ul>${PL.bets.map(b => `<li><b>${esc(b.title)}</b>${b.milestone ? ' · ' + esc(b.milestone) : ''}</li>`).join('')}</ul></div>`);
+    if (PL && (PL.stop || []).length) parts.push(`<div><h4>Stopping / not doing</h4><ul>${PL.stop.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`);
+    if (PL && (PL.habits || []).length) parts.push(`<div><h4>Weekly rhythms</h4><ul>${PL.habits.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>`);
+    if (EN && (EN.gave || []).length) parts.push(`<div><h4>Keep (gave energy)</h4><ul>${EN.gave.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`);
+    if (AU.length) parts.push(`<div><h4>Hand to AI next</h4><ul>${AU.map(a => `<li><b>${esc(a.task)}:</b> ${esc(a.how)}</li>`).join('')}</ul></div>`);
+    if (FL && FL.text) parts.push(`<div><h4>${esc(FL.date || PLAN_LABEL)}</h4>${String(FL.text).split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</div>`);
+    $('planBody').innerHTML = parts.join('');
+    $('planBtn').addEventListener('click', () => showModal('planModal', true));
+    $('planX').addEventListener('click', closeModals);
+    $('planCopy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(planMarkdown()); $('planCopy').textContent = 'Copied'; setTimeout(() => { $('planCopy').textContent = 'Copy Markdown'; }, 2000); }
+      catch (e) { $('planNote').textContent = 'Copy failed here. Use Print / Save PDF or open the saved ~/wrapped/plan-*.md file.'; }
+    });
+    $('planPrint').addEventListener('click', () => window.print());
+  }
+
   let shareCanvas = null;
   $('shareBtn').addEventListener('click', async () => {
     const page = NAV[cur].page; if (!page) return;
+    $('sharePriv').hidden = !page.priv;
     $('shareHint').textContent = 'Or right-click or long-press the image to save it. To share all of it, use Share at the top of this page.';
     $('shareCopy').textContent = 'Copy image';
     showModal('share', true);

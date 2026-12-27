@@ -1,4 +1,4 @@
 interface:
   display_name: "/wrapped"
-  short_description: "Turn your month or year of work into a Wrapped-style story from your AI chats, coding agents, calendar, meetings and more."
-  default_prompt: "Use $wrapped to make my Wrapped. Ask me month to date or year to date, show what sources you found, then build my page."
+  short_description: "Turn your month or year into an evidence-backed visual review and next-period plan from your local AI tools, memory, and connectors."
+  default_prompt: "Use $wrapped to make my Wrapped review and plan. Detect my local AI tools and memory files, show what you found, propose a draft energy audit and next-period plan to confirm, then build my page and Markdown plan."
