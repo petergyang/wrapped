@@ -16,8 +16,8 @@ Coding agents also delete old sessions (Claude Code and Gemini CLI clear logs af
 
 - **The numbers:** messages, active days, streaks, and peak hours counted deterministically by a local script across Claude Code, Codex, Antigravity, and Gemini CLI.
 - **About you:** a real quote, your go-to move, and a suggested job title.
-- **Your work and people:** your biggest moments, two cards picked for you (top skills, git, calendar, email, or Slack), and the people you worked with most.
-- **Looking back:** how your last plan held up, and a candid blind spot you might have missed.
+- **Your work and people:** your biggest moments, what you built (commits by month and your top projects), your most-used skills, and the people you worked with most.
+- **The honest part:** what you didn't finish, and a blind spot you might have missed.
 - **Your plan for next year or next month:** the last four cards start from your goal and what gives you energy, then cover three bets, what to stop, what to hand to AI, and your first 30 days.
 - **Editable Markdown plan:** automatically saved to `~/wrapped/plan-<next>.md` (and viewable/printable inside the page) so next month's `/wrapped` checks real progress against what you planned.
 

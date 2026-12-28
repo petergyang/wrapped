@@ -80,26 +80,22 @@ Time zone: America/Los_Angeles
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
 | `skills` | `skills.top` (first 5); unused installed skills go in `skills.idle` and `skills.idleExamples` |
 | `repeated_phrases` | Candidates for `quote` and `signature` (confirm the count with `--count`) |
-| `projects` | Candidates for `moves` and `themes` (use plain descriptions for private folders) |
+| `projects` | Candidates for `moves` and `themes` (use plain descriptions for private folders); an early `last` date is a candidate for `unfinished` |
 | `by_month` (year) or `by_day` (month, roll into weeks) | `flex` chart |
-| `git.by_month`, `git.commits`, `git.top_repos` | `flex` chart or list |
+| `git.commits`, `git.repos`, `git.top_repos`, `git.by_month` (year) or `git.by_week_starting` (month) | `code` |
 | `weekdays_mon_first` | `flex` chart of messages by day of the week |
-| `longest_session`, `busiest_day` | `flex` stat or evidence for `unnoticed` |
+| `longest_session`, `busiest_day` | `flex` stat, or evidence for `unnoticed` |
 | `models_by_sessions` | Optional `flex` list if the user cares about models |
 | `months_from` | Explains which months came from saved summaries after logs expired |
 
-For `shift.beforeStat` and `shift.afterStat`, always pass `{"value": "...", "label": "..."}`.
-
 ## The deck
 
-A cover plus at most 15 cards. Only two of `skills`, `flex`, and `shift` show in total, in that order. The page ends with four plan cards:
+A cover plus at most 15 cards. `flex` shows only when `skills` is empty. The page ends with four plan cards:
 
 1. **Goal:** `plan.goal`, `plan.loves`, `energy.gave`, `energy.drained`
 2. **Three bets:** `plan.theme`, `plan.line`, `plan.bets`
 3. **What to stop, and what to hand to AI:** `plan.stop`, `automate`
 4. **First 30 days** (or first week, for a month): `plan.start.steps`, `plan.habits`
-
-`prevPlan` shows when an earlier plan or goals doc exists. Grade each item `done`, `progress`, or `dropped` using real evidence.
 
 `build.py` also writes the plan to `~/wrapped/plan-<next>.md`, and `sessions.py --detect` finds it on the next run.
 

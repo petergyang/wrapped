@@ -58,10 +58,10 @@ Run this when `~/.config/wrapped/config.md` does not exist, or when the user ask
 
 ## 3. Gather evidence
 
-- **Counts come only from scripts.** Run `python3 scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` when git is enabled and `--skip-projects <a,b>` for skipped folders. To count how often they said something, use `--count "too long|shorter"` with the same period and skipped folders. Never write your own counting code or estimate by eye.
+- **Counts come only from scripts.** Run `python3 scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` unless git is turned off in the config, and `--skip-projects <a,b>` for skipped folders. To count how often they said something, use `--count "too long|shorter"` with the same period and skipped folders. Never write your own counting code or estimate by eye.
 - **To read their messages,** add `--messages <scratch file>`, then read and search that file. It already leaves out skipped folders. Don't open the raw logs yourself.
 - **Read local memory files** that are turned on (`MEMORY.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Codex `memories/`, Antigravity `knowledge/`) for goals, preferences, and context.
-- **Check for a previous plan.** If `~/wrapped/plan-<period>.md` (or `~/wrapped/plan-<YYYY>.md` during a monthly review) exists, grade real progress against it (`prevPlan`). A goals doc works too.
+- **Find what didn't get finished** (`unfinished`). If `~/wrapped/plan-<period>.md`, `~/wrapped/plan-<YYYY>.md` during a monthly review, or a goals doc exists, grade every goal in it. Otherwise look for projects with real effort and a `last` date well before the period ended, then confirm they didn't ship or move somewhere else.
 - **For a year, start from saved months.** Read `~/.config/wrapped/history/<YYYY-MM>.json` for months already wrapped and gather only the gaps.
 - **Read connectors read-only.** Never send, post, accept, or modify anything. Scan titles and snippets in small pages; open full items only to verify something you will write. Large results can fill your context, so save them to a scratch file and search that.
 - If a source is empty or fails, note it and continue.

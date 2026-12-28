@@ -70,7 +70,7 @@ def check(d):
         warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
     if d.get('scope') and d['scope'] not in ('work only', 'work and personal'):
         warn.append('"scope" should be "work only" or "work and personal"')
-    known = set(template_data()) | {'scope', 'prevPlan', 'shift'}
+    known = set(template_data()) | {'scope'}
     extra = sorted(set(d) - known)
     if extra:
         warn.append('these fields have no card and will be ignored: ' + ', '.join(extra))
@@ -90,25 +90,29 @@ def check(d):
     for k, mx in (('moves', 4), ('awards', 3), ('automate', 3), ('themes', 5)):
         if len(d.get(k) or []) > mx:
             warn.append('%s has %d items; only the first %d show' % (k, len(d[k]), mx))
-    extras = bool((d.get('skills') or {}).get('top')) + len(d.get('flex') or []) + bool((d.get('shift') or {}).get('before'))
-    if extras > 2:
-        warn.append('skills, flex and shift add up to %d cards; only 2 show, in that order. Keep the best two' % extras)
+    if (d.get('skills') or {}).get('top') and d.get('flex'):
+        warn.append('flex only shows when skills is empty. Keep the better one')
+    if len(d.get('flex') or []) > 1:
+        warn.append('flex has %d cards; only the first shows' % len(d['flex']))
+    code = d.get('code') or {}
+    if code:
+        if not code.get('title') or not isinstance(code.get('commits'), int):
+            err.append('code needs a "title" and "commits" as a whole number')
+        if len(code.get('series') or []) > 12:
+            warn.append('code.series has %d bars; only the first 12 show' % len(code['series']))
+        if len(code.get('top') or []) > 4:
+            warn.append('code.top has %d repos; only the first 4 show' % len(code['top']))
     for f in d.get('flex') or []:
         if f.get('kind') not in ('chart', 'list', 'stat'):
             err.append('flex card "%s" needs kind chart, list or stat' % f.get('title'))
         if f.get('icon') and f['icon'] not in ICONS:
             warn.append('flex icon "%s" is not one of %s' % (f['icon'], ', '.join(sorted(ICONS))))
-    sh = d.get('shift') or {}
-    for sk in ('beforeStat', 'afterStat'):
-        if sk in sh and sh[sk] is not None and not isinstance(sh[sk], dict):
-            warn.append('shift.%s should be {"value": "...", "label": "..."} instead of a plain string' % sk)
-    pp = d.get('prevPlan') or {}
-    if pp:
-        for i, it in enumerate(pp.get('items') or []):
-            if it.get('status') not in ('done', 'progress', 'dropped'):
-                err.append('prevPlan.items[%d].status must be done, progress or dropped' % i)
-        if len(pp.get('items') or []) > 5:
-            warn.append('prevPlan.items has %d items; only the first 5 show' % len(pp['items']))
+    uf = d.get('unfinished') or {}
+    for i, it in enumerate(uf.get('items') or []):
+        if not it.get('title') or it.get('status') not in ('done', 'progress', 'dropped', 'quiet'):
+            err.append('unfinished.items[%d] needs a "title", and a status of done, progress, dropped or quiet' % i)
+    if len(uf.get('items') or []) > 5:
+        warn.append('unfinished.items has %d items; only the first 5 show' % len(uf['items']))
     en = d.get('energy') or {}
     if en:
         for ek in ('gave', 'drained'):

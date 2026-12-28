@@ -77,6 +77,7 @@ body.flat #gl{display:none}
 .fxc em{font:600 12px/1 var(--pix);font-style:normal;color:var(--mute)}
 .fxc .pk em{color:var(--ink)}
 .fxc span{font:600 11px/1 var(--pix);text-transform:uppercase;color:var(--mute)}
+.code{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(18px,3.4vw,48px);align-items:end}
 .fxl{list-style:none;padding:0;margin-top:clamp(14px,2.2vh,22px);display:grid;gap:12px}
 .fxl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;font-size:clamp(15px,1.2vw,17px)}
 .fxl span{font:600 14px/1.4 var(--pix)}
@@ -152,29 +153,14 @@ body.flat #gl{display:none}
 .groups .stopping li::before{background:none;border:2px solid var(--ink)}
 .groups .g1 li::before{background:none;border:2px solid currentColor}
 
-/* how far you've come */
-.far{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(14px,2.4vw,36px);align-items:start}
-.far .side{display:flex;flex-direction:column;gap:12px}
-.far .was{color:var(--mute)}
-.far .when{font:600 12px/1 var(--pix);text-transform:uppercase}
-.far .said{font:500 clamp(22px,2.4vw,36px)/1.1 var(--serif);letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
-.far .was .said{color:var(--mute)}
-.far .st b{display:block;font:500 clamp(32px,3.4vw,54px)/1 var(--serif);color:var(--ink)}
-.far .was .st b{color:var(--mute)}
-.far .st span{display:block;font-size:13.5px;margin-top:4px}
-.far ul{list-style:none;padding:0;display:grid;gap:6px}
-.far li{font-size:14px;line-height:1.35;padding:7px 11px;background:rgba(20,20,19,.05);border-left:3px solid var(--c)}
-.far .was li{border-left-color:rgba(20,20,19,.25)}
-.far .ar{align-self:center;font:600 34px/1 var(--pix);color:var(--c)}
-
-/* previous plan scorecard */
+/* what you didn't finish */
 .prev{list-style:none;padding:0;display:grid;gap:clamp(10px,1.8vh,16px);margin-top:clamp(12px,2vh,18px)}
-.prev li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;padding-top:10px;border-top:1px solid rgba(20,20,19,.1)}
+.prev li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:start;padding-top:10px;border-top:1px solid rgba(20,20,19,.1)}
 .prev li:first-child{border-top:0;padding-top:0}
 .prev .st-tag{font:600 11px/1 var(--pix);text-transform:uppercase;letter-spacing:.05em;padding:6px 9px 5px;border-radius:999px;white-space:nowrap;margin-top:3px}
 .prev .st-done{background:#d7dfc9;color:var(--ink)}
 .prev .st-progress{background:#cfe0f0;color:var(--ink)}
-.prev .st-dropped{background:rgba(20,20,19,.08);color:var(--mute)}
+.prev .st-dropped,.prev .st-quiet{background:rgba(20,20,19,.08);color:var(--mute)}
 .prev b{display:block;font:500 clamp(19px,2vw,28px)/1.12 var(--serif)}
 .prev span{display:block;font-size:14.5px;color:var(--body);margin-top:3px}
 
@@ -186,7 +172,7 @@ body.flat #gl{display:none}
 .bets span{display:block;font-size:14.5px;color:var(--body);margin-top:3px}
 .bets small{display:block;font:600 12.5px/1.35 var(--sans);color:var(--ink);margin-top:4px}
 @media(min-width:761px){.steps li{grid-template-columns:8.5em minmax(0,1fr)}}
-.steps .st-tag{justify-self:start}
+.prev .st-tag{justify-self:start}
 .every{font-size:15px;color:var(--body);margin-top:clamp(14px,2vh,20px);padding-top:clamp(12px,2vh,18px);border-top:1px solid rgba(20,20,19,.14)}
 .groups li b{display:block;font:600 16px/1.3 var(--sans);color:var(--ink)}
 .also{margin-top:clamp(18px,2.8vh,28px);padding-top:clamp(16px,2.4vh,24px);border-top:1px solid rgba(20,20,19,.14)}
@@ -194,6 +180,7 @@ body.flat #gl{display:none}
 
 /* the wrap: a collage of the year */
 .wrapg{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.6fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(min-width:761px){.wrapg .hl.xl{font-size:clamp(34px,4.2vw,64px)}}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .tile{--n:7px;padding:16px 18px;min-height:clamp(104px,16.5vh,170px);display:flex;flex-direction:column;justify-content:flex-end;gap:6px;background:var(--c);
   clip-path:polygon(var(--n) 0,calc(100% - var(--n)) 0,calc(100% - var(--n)) var(--n),100% var(--n),100% calc(100% - var(--n)),calc(100% - var(--n)) calc(100% - var(--n)),calc(100% - var(--n)) 100%,var(--n) 100%,var(--n) calc(100% - var(--n)),0 calc(100% - var(--n)),0 var(--n),var(--n) var(--n))}
@@ -279,12 +266,10 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   #pips i{width:6px;height:6px}
   .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
   .moves{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .k-wrap,.wrapg{grid-template-columns:minmax(0,1fr)}
+  .k-wrap,.wrapg,.code{grid-template-columns:minmax(0,1fr)}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tile.n b{font-size:clamp(30px,9vw,44px)}
   .tcard{height:auto;width:min(300px,100%);justify-self:center}
-  .far{grid-template-columns:minmax(0,1fr)}
-  .far .ar{transform:rotate(90deg);justify-self:center}
   .groups{grid-template-columns:minmax(0,1fr)}
   .duo,.duo.r{grid-template-columns:minmax(0,1fr)}
   .duo .stk{order:-1;width:72px}
@@ -393,7 +378,7 @@ sentence states a fact, a number or an example.
       script, never by eye.
    c. Connectors, if connected: calendar, meeting notes, email (what they sent), Slack, task
       trackers, docs. Read-only; never send, post or change anything.
-   d. Any previous plan file (e.g. ~/wrapped/plan-<period>.md) to grade progress against real outcomes.
+   d. Any previous plan file (e.g. ~/wrapped/plan-<period>.md) to grade against real outcomes.
    e. Put the sources you actually used in "sources" (e.g. ["Claude Code", "Antigravity", "Granola"]).
    If a source is off or empty, say so in one line and work with what you have.
 
@@ -419,25 +404,30 @@ sentence states a fact, a number or an example.
    - moves: up to 4 {month, title, line}: the biggest things they did, in order. A chat only proves
      they asked for something; say it shipped only with proof. For a year,
      month is "Feb"; for a month, it is the day ("Dec 3").
-   - EXTRAS: only two cards show in total from skills, flex and shift, in that order. Fill the two
-     that say the most about this person and leave the rest null.
+   - code: {title, line, commits, repos, series:[{label, value}], top: up to 4 {name, commits}} or
+     null. What they built, for anyone with commits. title names the thing, not the count. line says
+     what shipped and what the busiest stretch was for. series is commits by month, or by week for a
+     month. Call repos what they are ("Budgeting app"), not by folder name.
+   - EXTRA: one card, either skills or flex. Fill skills if they run skills; flex shows only without it.
    - partner: {name, line}: the person they worked with most, backed by a count of meetings, emails or
      threads in line. A name that only comes up in AI chats is not enough: use awards instead.
    - awards: up to 2 (3 with no partner) {name, award}: other people from the period, each with a
      warm, specific thank-you. They share the partner's card.
    - skills: {top: up to 5 {name, uses}, idle, idleExamples, line} or null.
-   - flex: up to 2 cards picked for THIS person, from whatever tools and connectors they have.
-     Each is one of:
+   - flex: a list with one card: the most telling thing left in their tools and connectors. One of:
        {kind:"chart", lead, title, line, source, total, icon, series:[{label, value}]}  up to 12 bars
        {kind:"list",  lead, title, line, source, icon, items:[{label, value}]}         up to 5 rows
        {kind:"stat",  lead, title, line, source, icon, value, unit}                     one big number
      icon is one of: bars, branch, list, cal, star, bolt, eye, pair, compass, sun.
-   - prevPlan: optional {label, items: up to 5 {goal, status, note}} when a prior plan exists.
-     status is "done", "progress", or "dropped".
+   - unfinished: {label, items: up to 5 {title, status, note}, private}: what didn't get finished.
+     With an earlier plan or goals doc, set label ("Your 2026 goals") and grade every goal "done",
+     "progress" or "dropped". Without one, leave label out and list 2 or 3 things they put real
+     effort into that then stopped, with status "quiet" and the last date in note. Something can look
+     abandoned because it shipped or moved elsewhere, so leave out anything you can't confirm.
+     Private unless you set "private": false.
    - unnoticed: {title, line, groups, private}: something they might not realize about themselves.
-     groups is optional: two {label, items[]} lists that show the contrast.
-   - shift: {beforeLabel, before, beforeStat:{value, label}, beforeExamples, afterLabel, after,
-     afterStat:{value, label}, afterExamples, evidence}: how the way they work changed.
+     groups is optional: two {label, items[]} lists that show the contrast. A change in how they
+     work counts too, with early and late examples as the two groups.
    - wrap: {line}: one line under "That was your <period>" that leads into the plan.
    THE PLAN is the last four cards and the point of the page. Start from their goal, in their words.
    - plan: {nextLabel, goal, loves, theme, line, bets, stop, start, habits, private}, where
@@ -447,7 +437,8 @@ sentence states a fact, a number or an example.
        theme and line: a short plain phrase, and one sentence on how the bets reach the goal.
        bets: 3 {title, milestone, why}. Each moves the goal, leans on what gives them energy, and
          has a concrete first milestone with a date.
-       stop: up to 4 strings: specific things to drop so the bets fit.
+       stop: up to 4 strings: specific things to drop so the bets fit. Start with what's in unfinished:
+         each one gets a bet, a date or a place here.
        start: {label, steps: up to 4 {when, task, line}}: the first 30 days for a year ("By Jan 12"),
          the first week for a month ("Monday"). Small enough to actually do. label is optional.
        habits: up to 3 short habits to keep up, each saying how often.
@@ -603,6 +594,80 @@ sentence states a fact, a number or an example.
    "line": "It drafts your Friday update from the week's notes."
   }
  ],
+ "code": {
+  "title": "The budgeting app took half your commits",
+  "line": "October was the push before its second launch.",
+  "commits": 412,
+  "repos": 6,
+  "series": [
+   {
+    "label": "Jan",
+    "value": 12
+   },
+   {
+    "label": "Feb",
+    "value": 18
+   },
+   {
+    "label": "Mar",
+    "value": 31
+   },
+   {
+    "label": "Apr",
+    "value": 44
+   },
+   {
+    "label": "May",
+    "value": 52
+   },
+   {
+    "label": "Jun",
+    "value": 29
+   },
+   {
+    "label": "Jul",
+    "value": 22
+   },
+   {
+    "label": "Aug",
+    "value": 35
+   },
+   {
+    "label": "Sep",
+    "value": 41
+   },
+   {
+    "label": "Oct",
+    "value": 63
+   },
+   {
+    "label": "Nov",
+    "value": 48
+   },
+   {
+    "label": "Dec",
+    "value": 17
+   }
+  ],
+  "top": [
+   {
+    "name": "Budgeting app",
+    "commits": 214
+   },
+   {
+    "name": "Meeting tool for your team",
+    "commits": 88
+   },
+   {
+    "name": "Browser game",
+    "commits": 61
+   },
+   {
+    "name": "Friday update agent",
+    "commits": 35
+   }
+  ]
+ },
  "skills": {
   "top": [
    {
@@ -685,28 +750,28 @@ sentence states a fact, a number or an example.
    "how": "Your new agent already drafts it. Give it your “shorter” rule as an instruction."
   }
  ],
- "prevPlan": {
+ "unfinished": {
   "label": "Your 2026 goals",
   "items": [
    {
-    "goal": "Ship one side project to real users",
+    "title": "Ship one side project to real users",
     "status": "done",
     "note": "Launched the budgeting app to 40 friends in May and shipped v2 in October."
    },
    {
-    "goal": "Write a Friday update every week",
+    "title": "Write a Friday update every week",
     "status": "done",
     "note": "Published 41 updates and automated the first draft in November."
    },
    {
-    "goal": "Cut recurring meetings by a third",
+    "title": "Cut recurring meetings by a third",
     "status": "progress",
     "note": "Down to 5 hours a week, though Tuesdays still stack up."
    },
    {
-    "goal": "Take two unplugged weeks off",
+    "title": "Finish the browser game",
     "status": "dropped",
-    "note": "48 weekly plans written, 0 planned days off."
+    "note": "61 commits by April, then nothing after the app launched in May."
    }
   ]
  },
@@ -785,67 +850,7 @@ sentence states a fact, a number or an example.
  "wrap": {
   "line": "Next up: your plan for 2027."
  },
- "flex": [
-  {
-   "kind": "chart",
-   "lead": "From your tools",
-   "title": "You shipped something every month",
-   "line": "412 commits across 6 repos. October was the push before the app's second launch.",
-   "source": "GitHub",
-   "total": "412 commits",
-   "icon": "branch",
-   "series": [
-    {
-     "label": "Jan",
-     "value": 12
-    },
-    {
-     "label": "Feb",
-     "value": 18
-    },
-    {
-     "label": "Mar",
-     "value": 31
-    },
-    {
-     "label": "Apr",
-     "value": 44
-    },
-    {
-     "label": "May",
-     "value": 52
-    },
-    {
-     "label": "Jun",
-     "value": 29
-    },
-    {
-     "label": "Jul",
-     "value": 22
-    },
-    {
-     "label": "Aug",
-     "value": 35
-    },
-    {
-     "label": "Sep",
-     "value": 41
-    },
-    {
-     "label": "Oct",
-     "value": 63
-    },
-    {
-     "label": "Nov",
-     "value": 48
-    },
-    {
-     "label": "Dec",
-     "value": 17
-    }
-   ]
-  }
- ]
+ "flex": []
 }
 </script>
 <script>
@@ -977,13 +982,30 @@ sentence states a fact, a number or an example.
     <div class="moves" style="--n:${MV.length}">${MV.map(m => `<div class="pad"><p class="m"><span>${esc(m.month)}</span><span>${esc(YEAR)}</span></p><b>${esc(m.title)}</b><span>${esc(m.line)}</span></div>`).join('')}</div>`,
     { lead: COUNT[MV.length] + (MV.length === 1 ? ' moment' : ' moments') + ' from your ' + KIND, rows: MV.map(m => [m.month, m.title]), icon: 'cal', small: true });
 
-  /* at most two extra cards, so the deck stays short: skills first, then flex cards, then the shift */
-  const K = D.skills, SH = D.shift;
-  const FXA = (D.flex || []).filter(f => f && f.title);
-  let room = 2;
-  const showK = !!(K && (K.top || []).length) && room-- > 0;
-  const FX = FXA.slice(0, Math.max(0, room)); room -= FX.length;
-  const showSH = !!(SH && SH.before && SH.after) && room > 0;
+  // what they built
+  const bars = series => {
+    const se = series.slice(0, 12), mx = Math.max(...se.map(v => +v.value || 0), 1), pk = se.findIndex(v => (+v.value || 0) === mx);
+    return `<div class="fxc" style="--n:${se.length}">${se.map((v, i) => `<div class="${i === pk ? 'pk' : ''}"><em>${esc(v.value)}</em><i style="height:calc((100% - 38px) * ${Math.max(.02, (+v.value || 0) / mx).toFixed(3)})"></i><span>${esc(v.label)}</span></div>`).join('')}</div>`;
+  };
+  const rows = items => {
+    const n = v => +String(v.value).replace(/[^\d.]/g, '') || 0, mx = Math.max(...items.map(n), 1);
+    return `<ul class="fxl">${items.map(v => `<li><b>${esc(v.label)}</b><span>${esc(v.value)}</span><s><i style="width:${Math.max(4, n(v) / mx * 100)}%"></i></s></li>`).join('')}</ul>`;
+  };
+  const CD = D.code;
+  if (CD && CD.title && num(CD.commits)) {
+    const top = (CD.top || []).slice(0, 4).map(t => ({ label: t.name, value: t.commits })), se = CD.series || [];
+    const total = num(CD.commits).toLocaleString('en-US') + (num(CD.commits) === 1 ? ' commit' : ' commits');
+    const where = num(CD.repos) ? ' across ' + CD.repos + (num(CD.repos) === 1 ? ' project' : ' projects') : '';
+    add('work', `${lead('What you built')}
+      <div class="note"><div class="txt"><h2 class="hl">${esc(CD.title)}</h2><p class="tx">${esc([total + where + '.', CD.line].filter(Boolean).join(' '))}</p></div>
+        <div class="${se.length && top.length ? 'code' : ''}">${se.length ? bars(se) : ''}${top.length ? rows(top) : ''}</div></div>`,
+      { lead: 'What you built', title: CD.title, big: total, body: CD.line, icon: 'branch' });
+  }
+
+  /* one extra card, so the deck stays short: skills, or a flex card for people who don't use them */
+  const K = D.skills;
+  const showK = !!(K && (K.top || []).length);
+  const FX = showK ? [] : (D.flex || []).filter(f => f && f.title).slice(0, 1);
 
   // skill
   if (showK) {
@@ -1004,16 +1026,15 @@ sentence states a fact, a number or an example.
   FX.forEach(f => {
     const ld = f.lead || 'From your tools';
     if (f.kind === 'chart' && (f.series || []).length) {
-      const se = f.series.slice(0, 12), mx = Math.max(...se.map(v => +v.value || 0), 1), pk = se.findIndex(v => (+v.value || 0) === mx);
       add('work', `${lead(ld)}
         <div class="note">${src(f)}<h2 class="hl">${esc(f.title)}</h2>${f.line ? `<p class="tx" style="margin-top:8px">${esc(f.line)}</p>` : ''}
-          <div class="fxc" style="--n:${se.length}">${se.map((v, i) => `<div class="${i === pk ? 'pk' : ''}"><em>${esc(v.value)}</em><i style="height:calc((100% - 38px) * ${Math.max(.02, (+v.value || 0) / mx).toFixed(3)})"></i><span>${esc(v.label)}</span></div>`).join('')}</div></div>`,
+          ${bars(f.series)}</div>`,
         { lead: ld, stamp: f.source ? 'From ' + f.source : '', title: f.title, big: f.total || '', body: f.line, icon: f.icon || 'bars' });
     } else if (f.kind === 'list' && (f.items || []).length) {
-      const it = f.items.slice(0, 5), mx = Math.max(...it.map(v => +String(v.value).replace(/[^\d.]/g, '') || 0), 1);
+      const it = f.items.slice(0, 5);
       add('work', `${lead(ld)}
         <div class="note duo r">${src(f)}<div class="txt"><h2 class="hl">${esc(f.title)}</h2>${f.line ? `<p class="tx">${esc(f.line)}</p>` : ''}
-          <ul class="fxl">${it.map(v => `<li><b>${esc(v.label)}</b><span>${esc(v.value)}</span><s><i style="width:${Math.max(4, (+String(v.value).replace(/[^\d.]/g, '') || 0) / mx * 100)}%"></i></s></li>`).join('')}</ul></div>${pixSVG(f.icon || 'list')}</div>`,
+          ${rows(it)}</div>${pixSVG(f.icon || 'list')}</div>`,
         { lead: ld, rows: it.map(v => [v.value, v.label]), icon: f.icon || 'list' });
     } else if (f.kind === 'stat' && f.value) {
       add('work', `${lead(ld)}
@@ -1034,16 +1055,19 @@ sentence states a fact, a number or an example.
   else if (awHTML) add('people', `${lead('A few thank-yous')}<div class="note">${awHTML}</div>`,
     { lead: 'A few thank-yous', rows: AW.map(a => [a.name, a.award]), icon: 'trophy', small: true });
 
-  // previous plan check-in
-  const PP = D.prevPlan;
-  if (PP && (PP.items || []).length) {
-    const ppItems = PP.items.slice(0, 5);
-    const stLabel = s => s === 'done' ? 'Done' : s === 'dropped' ? 'Dropped' : 'In progress';
-    const stCls = s => s === 'done' ? 'st-done' : s === 'dropped' ? 'st-dropped' : 'st-progress';
-    add('back', `${lead('How your last plan held up')}
-      <div class="note">${stamp(PP.label || 'Previous plan')}<h2 class="hl">What actually happened</h2>
-        <ul class="prev">${ppItems.map(it => `<li><span class="st-tag ${stCls(it.status)}">${stLabel(it.status)}</span><div><b>${esc(it.goal)}</b>${it.note ? `<span>${esc(it.note)}</span>` : ''}</div></li>`).join('')}</ul></div>`,
-      { lead: 'How your last plan held up', rows: ppItems.map(it => [stLabel(it.status), it.goal]), icon: 'cal', small: true }, '', !!PP.private);
+  // what didn't get finished: an earlier plan graded, or work that went quiet
+  const UF = D.unfinished;
+  if (UF && (UF.items || []).length) {
+    const ST_LABEL = { done: 'Done', progress: 'In progress', dropped: 'Dropped', quiet: 'Went quiet' };
+    const items = UF.items.slice(0, 5).sort((a, b) => (a.status === 'done') - (b.status === 'done'));
+    const goals = UF.items.filter(it => it.status !== 'quiet'), done = goals.filter(it => it.status === 'done').length;
+    const all = done === UF.items.length;
+    const ld = all ? 'How your last plan held up' : 'What you didn’t finish';
+    const ttl = all ? 'You did everything on it' : goals.length ? `You finished ${done} of ${goals.length} goals` : 'You started these, then they went quiet';
+    add('back', `${lead(ld)}
+      <div class="note">${UF.label ? stamp(UF.label) : ''}<h2 class="hl">${ttl}</h2>
+        <ul class="prev">${items.map(it => `<li><span class="st-tag st-${ST_LABEL[it.status] ? it.status : 'progress'}">${ST_LABEL[it.status] || 'In progress'}</span><div><b>${esc(it.title)}</b>${it.note ? `<span>${esc(it.note)}</span>` : ''}</div></li>`).join('')}</ul></div>`,
+      { lead: ld, rows: items.map(it => [ST_LABEL[it.status] || 'In progress', it.title]), icon: 'cal', small: true }, '', UF.private !== false);
   }
 
   // unnoticed
@@ -1053,26 +1077,14 @@ sentence states a fact, a number or an example.
       ${(U.groups || []).length ? `<div class="groups" style="margin-top:clamp(16px,2.4vh,24px)">${U.groups.slice(0, 2).map((g, i) => `<div class="g${i}"><p>${esc(g.label)}</p><ul>${(g.items || []).slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}</div>`,
     { lead: 'Something you might not have noticed', title: U.title, body: U.line, icon: 'eye' }, '', !!U.private);
 
-  // how far you've come
-  if (showSH) {
-    const renderStat = st => !st ? '' : typeof st === 'string' ? `<div class="st"><b>${esc(st)}</b></div>` : st.value ? `<div class="st"><b>${esc(st.value)}</b><span>${esc(st.label || '')}</span></div>` : '';
-    const side = (cls, when, said, st, ex) => `<div class="side ${cls}"><p class="when">${esc(when)}</p><p class="said">${esc(said)}</p>
-      ${renderStat(st)}
-      ${(ex || []).length ? `<ul>${ex.slice(0, 3).map(x => `<li>“${esc(x)}”</li>`).join('')}</ul>` : ''}</div>`;
-    add('back', `${lead('How the way you work changed')}
-      <div class="note"><div class="far">${side('was', SH.beforeLabel || 'Early in the ' + KIND, SH.before, SH.beforeStat, SH.beforeExamples)}<span class="ar" aria-hidden="true">&rarr;</span>${side('now', SH.afterLabel || 'By the end', SH.after, SH.afterStat, SH.afterExamples)}</div>
-      ${SH.evidence ? `<p class="tx" style="margin-top:clamp(14px,2vh,20px)">${esc(SH.evidence)}</p>` : ''}</div>`,
-      { lead: 'How the way you work changed', rows: [[SH.beforeLabel || 'Early in the ' + KIND, SH.before], [SH.afterLabel || 'By the end', SH.after]], icon: 'bars', small: true });
-  }
-
   // wrap: a collage of the best bits
   const PL = D.plan, EN = D.energy;
   const TL = [];
   if (PR && PR.title) TL.push({ c: 'coral', w2: true, b: PR.title, s: 'Your suggested title' });
   if (tiles[0]) TL.push({ c: 'kraft', n: true, b: tiles[0].value, s: tiles[0].label });
   if (tiles[1]) TL.push({ c: 'blue', n: true, b: tiles[1].value, s: tiles[1].label });
-  if (PL && PL.theme) TL.push({ c: 'olive', b: PL.theme, s: PLAN_LABEL + ' theme' });
-  else if (S && S.title) TL.push({ c: 'olive', b: S.title, s: 'Your go-to move' });
+  if (hasS) TL.push({ c: 'olive', b: S.title, s: 'Your go-to move' });
+  else if (TH[0]) TL.push({ c: 'olive', b: TH[0].title, s: 'What you came to me for most' });
   if (PT && PT.name) TL.push({ c: 'coral', b: PT.name, s: 'Most frequent collaborator' });
   else if (K && (K.top || []).length) TL.push({ c: 'coral', b: '/' + K.top[0].name, s: 'Most-used skill' });
   if (TL.length) add('wrap', `<div class="wrapg"><div class="txt">${lead('That’s a wrap')}<h2 class="hl xl">${esc(THAT)}</h2>

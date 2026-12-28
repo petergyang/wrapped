@@ -626,8 +626,8 @@ def combine(months, skip=()):
     tot = {
         'prompts': 0, 'sessions': 0, 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
         'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
-        'project_days': collections.Counter(), 'models': collections.defaultdict(set), 'phrases': collections.Counter(),
-        'longest': None, 'old_format': [], 'session_ids': set(),
+        'project_days': collections.Counter(), 'project_dates': collections.defaultdict(set),
+        'models': collections.defaultdict(set), 'phrases': collections.Counter(), 'longest': None, 'old_format': [], 'session_ids': set(),
     }
     for mo, month in months.items():
         if month.get('v') != 2:
@@ -664,6 +664,7 @@ def add_bucket(tot, name, fb):
     else:
         tot['projects'][name] += fb['prompts']
         tot['project_days'][name] += len(fb['days'])
+        tot['project_dates'][name].update(fb['days'])
     ls = fb.get('longest_session')
     if ls and (not tot['longest'] or ls['prompts'] > tot['longest']['prompts']):
         tot['longest'] = ls
@@ -692,30 +693,46 @@ def first_time(path):
 
 
 # ---------------------------------------------------------------- git
-def git_commits(projects_cwds, start, end):
-    email = subprocess.run(['git', 'config', '--global', 'user.email'], capture_output=True, text=True).stdout.strip()
-    tops = set()
-    for cwd in projects_cwds:
-        if os.path.isdir(cwd):
-            r = subprocess.run(['git', '-C', cwd, 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
-            if r.returncode == 0:
-                tops.add(r.stdout.strip())
-    by_month, by_repo = collections.Counter(), collections.Counter()
-    for top in tops:
-        me = subprocess.run(['git', '-C', top, 'config', 'user.email'], capture_output=True, text=True).stdout.strip() or email
+def git_commits(projects_cwds, start, end, skip=()):
+    """Your commits in the repos your AI tools worked in. Worktrees and copies of a repo count once."""
+    def git(where, *args, env=None):
+        r = subprocess.run(['git', '-C', where] + list(args), capture_output=True, text=True, env=env)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    repos = {}
+    for cwd in sorted(projects_cwds):
+        if not os.path.isdir(cwd):
+            continue
+        top, common = git(cwd, 'rev-parse', '--show-toplevel'), git(cwd, 'rev-parse', '--git-common-dir')
+        if not top or not common:
+            continue
+        common = os.path.realpath(os.path.join(cwd, common))
+        name = os.path.basename(os.path.dirname(common) if os.path.basename(common) == '.git' else top)
+        if name not in skip:
+            repos[common] = (name, top)
+    seen, dates = set(), collections.defaultdict(list)
+    for name, top in sorted(repos.values()):
+        me = git(top, 'config', 'user.email')
         if not me:
             continue
-        r = subprocess.run([
-            'git', '-C', top, 'log', '--all', '--no-merges', '--author=' + me,
-            '--since=' + start.isoformat(), '--until=' + end.isoformat(), '--format=%ad',
-            '--date=format-local:%Y-%m',
-        ], capture_output=True, text=True, env=dict(os.environ, TZ=str(TZ)) if TZ else None)
-        for m in r.stdout.split():
-            by_month[m] += 1
-            by_repo[os.path.basename(top)] += 1
+        for line in git(
+            top, 'log', '--all', '--no-merges', '--author=' + me, '--since=' + start.isoformat(),
+            '--until=' + end.isoformat(), '--format=%H %ad', '--date=format-local:%Y-%m-%d',
+            env=dict(os.environ, TZ=str(TZ)) if TZ else None,
+        ).splitlines():
+            sha, day = line.split()
+            if sha not in seen:
+                seen.add(sha)
+                dates[name].append(day)
+    every = [d for ds in dates.values() for d in ds]
+    weeks = collections.Counter((dt.date.fromisoformat(d) - dt.timedelta(days=dt.date.fromisoformat(d).weekday())).isoformat() for d in every)
     return {
-        'commits': sum(by_month.values()), 'repos': len([r for r in by_repo if by_repo[r]]),
-        'by_month': dict(sorted(by_month.items())), 'top_repos': by_repo.most_common(5),
+        'commits': len(every), 'repos': len(dates),
+        'by_month': dict(sorted(collections.Counter(d[:7] for d in every).items())),
+        'by_week_starting': dict(sorted(weeks.items())) if (end - start).days < 32 else None,
+        'top_repos': [
+            {'name': n, 'commits': len(ds), 'first': min(ds), 'last': max(ds)}
+            for n, ds in sorted(dates.items(), key=lambda kv: -len(kv[1]))[:10]
+        ],
     }
 
 
@@ -1030,7 +1047,10 @@ def main():
         'by_day': dict(sorted(days.items())) if kind == 'month' else None,
         'skills': [{'name': k, 'uses': v} for k, v in t['skills'].most_common(TOP['skills'])],
         'skills_used': sorted(t['skills']),
-        'projects': [{'name': k, 'prompts': v, 'days': t['project_days'][k]} for k, v in t['projects'].most_common(TOP['projects'])],
+        'projects': [{
+            'name': k, 'prompts': v, 'days': t['project_days'][k],
+            'first': min(t['project_dates'][k], default=None), 'last': max(t['project_dates'][k], default=None),
+        } for k, v in t['projects'].most_common(TOP['projects'])],
         'models_by_sessions': dict(sorted(((k, len(v)) for k, v in t['models'].items()), key=lambda kv: -kv[1])[:TOP['models']]),
         'repeated_phrases': [{'text': k, 'count': v} for k, v in t['phrases'].most_common(TOP['phrases']) if v >= 3],
         'longest_session': t['longest'],
@@ -1039,7 +1059,7 @@ def main():
         'notes': r.notes,
     }
     if a.git:
-        res['git'] = git_commits(cwds_seen(start, skip), start, end)
+        res['git'] = git_commits(cwds_seen(start, skip), start, end, skip)
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 

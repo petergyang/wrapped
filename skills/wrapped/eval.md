@@ -23,7 +23,9 @@ Answer each check with pass or fail before showing the page. Fix any failure in 
 2. Does every bet move that goal, lean on what gives them energy, and have a dated first milestone?
 3. Does `plan.stop` name specific commitments or habits to cut so the bets fit?
 4. Could they start the first step in `plan.start` this week without asking anyone what it means?
-5. If a plan or goals doc existed for this period, did you grade it in `prevPlan` using real evidence?
+5. If a plan or goals doc existed for this period, did you grade every goal in `unfinished` using real evidence?
+6. Is every item marked `quiet` confirmed as stopped, and not shipped or moved somewhere else?
+7. Does everything in `unfinished` that isn't done show up in the plan as a bet, a dated step or something to stop?
 
 ## Privacy
 
