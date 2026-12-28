@@ -25,6 +25,10 @@ you typed 3+ times. Never full prompts.
   sessions.py --period 2026 --timezone America/Los_Angeles
                                        count days and hours in this time zone. Without the flag it uses
                                        "Time zone:" in ~/.config/wrapped/config.md, then this computer's.
+  sessions.py --period 2026 --count "too long|shorter" --count "ship it"
+                                       only count your messages that contain these words (| means or)
+  sessions.py --period 2026 --messages <file>
+                                       also write your messages to a file to read and search
 """
 import argparse, collections, datetime as dt, glob, json, os, re, subprocess, sys
 
@@ -47,9 +51,11 @@ BUILTIN_CMDS = {
     'goal', 'browser', 'plan', 'grill-me', 'teamwork', 'learn', 'boost', 'swarm',
 }
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
-TOP = {'skills': 15, 'projects': 12, 'models': 6, 'phrases': 25}
+TOP = {'skills': 15, 'projects': 40, 'models': 6, 'phrases': 25}
 SKILL_PATH_RE = re.compile(r'/skills/([\w-]+)/SKILL\.md$')
 USER_REQ_RE = re.compile(r'<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>', re.S)
+LONG = 100  # words. Longer messages are mostly pasted text, so --count reports them separately.
+PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
 
 
@@ -151,6 +157,39 @@ def new_bucket():
     }
 
 
+class Counter:
+    """Counts typed messages that contain a phrase, so nobody has to count by eye or write their own code."""
+    def __init__(self, spec):
+        self.spec = spec
+        words = [re.escape(w.strip()) for w in spec.split('|') if w.strip()]
+        if not words:
+            sys.exit('--count needs a word or phrase')
+        words = [w.replace(r'\ ', r'\s+') for w in words]
+        self.any = re.compile(r'(?<!\w)(?:%s)(?!\w)' % '|'.join(words), re.I)
+        self.whole = re.compile(r'\s*(?:%s)[\s.!?]*' % '|'.join(words), re.I)
+        self.typed = self.exact = self.long = 0
+        self.examples = []
+
+    def add(self, t, agent, text):
+        text = PASTE_RE.sub(' ', text or '')
+        if not self.any.search(text):
+            return
+        if len(text.split()) > LONG:
+            self.long += 1
+            return
+        self.typed += 1
+        self.exact += bool(self.whole.fullmatch(text))
+        self.examples.append((t, agent, ' '.join(text.split())[:160]))
+
+    def result(self):
+        ex = sorted(self.examples, key=lambda x: x[0])
+        pick = [ex[i * (len(ex) - 1) // 4] for i in range(5)] if len(ex) > 5 else ex  # spread over the period
+        return {
+            'phrase': self.spec, 'messages': self.typed, 'whole_message': self.exact, 'left_out_long_messages': self.long,
+            'examples': [{'date': t.strftime('%Y-%m-%d'), 'agent': a, 'text': s} for t, a, s in pick],
+        }
+
+
 class Reader:
     def __init__(self, start, end, skip=()):
         self.start, self.end, self.skip = start, end, set(skip)
@@ -158,6 +197,8 @@ class Reader:
         self.seen = set()
         self.first = None
         self.notes = []
+        self.counters = []
+        self.typed = None  # a list when --messages is used
 
     def inside(self, t):
         return t is not None and self.start <= t < self.end
@@ -178,6 +219,11 @@ class Reader:
         b['hours'][t.hour] += 1
         b['weekdays'][t.weekday()] += 1
         b['agents'][agent] += 1
+        if self.counters and project not in self.skip:
+            for c in self.counters:
+                c.add(t, agent, text)
+        if self.typed is not None and text and project not in self.skip:
+            self.typed.append((t, agent, project, ' '.join(PASTE_RE.sub(' [pasted text] ', text).split())))
         p = phrase(text) if text and not text.startswith('[') else None
         if p:
             b['phrases'][p] += 1
@@ -548,6 +594,27 @@ def save_snap(month, fb):
     return 'saved'
 
 
+def forget_phrases(month, skip):
+    """Saved months keep only counts for skipped folders, never words typed in them."""
+    snap = load_snap(month)
+    mine = [b for p, b in ((snap or {}).get('projects') or {}).items() if p in skip and b.get('phrases')]
+    if mine:
+        for b in mine:
+            b['phrases'] = {}
+        with open(os.path.join(SNAP_DIR, month + '.json'), 'w') as fh:
+            json.dump(snap, fh)
+
+
+def write_messages(path, typed):
+    """One line per message, oldest first. Long ones are cut: they are mostly pasted text."""
+    path = os.path.abspath(os.path.expanduser(path))
+    with open(path, 'w', encoding='utf-8') as fh:
+        os.chmod(path, 0o600)
+        for t, agent, project, text in sorted(typed):
+            fh.write('%s\t%s\t%s\t%s\n' % (t.strftime('%Y-%m-%d %H:%M'), agent, project, text[:600] + (' [cut]' if len(text) > 600 else '')))
+    return path
+
+
 def months_between(start, end):
     y, m = start.year, start.month
     while month_start(y, m) < end:
@@ -609,6 +676,19 @@ def streak(days):
         run = run + 1 if i and (d - ds[i - 1]).days == 1 else 1
         best = max(best, run)
     return best
+
+
+def first_time(path):
+    """When a log starts: its first timestamp, or the file's own date if it has none near the top."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            for _, line in zip(range(20), fh):
+                m = re.search(r'"timestamp":\s*"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', line)
+                if m:
+                    return dt.datetime.fromisoformat(m.group(1) + '+00:00').timestamp()
+    except OSError:
+        pass
+    return os.path.getmtime(path)
 
 
 # ---------------------------------------------------------------- git
@@ -743,7 +823,7 @@ def detect():
         if os.path.exists(cc_inst):
             info['instruction_file'] = short_path(cc_inst)
         if cc:
-            times = sorted(os.path.getmtime(f) for f in cc)
+            times = sorted(first_time(f) for f in cc)
             keep = None
             try:
                 with open(os.path.join(CLAUDE_DIR, 'settings.json')) as fh:
@@ -752,7 +832,7 @@ def detect():
                 pass
             info.update({
                 'oldest': dt.date.fromtimestamp(times[0]).isoformat(),
-                'newest': dt.date.fromtimestamp(times[-1]).isoformat(),
+                'newest': dt.date.fromtimestamp(max(os.path.getmtime(f) for f in cc)).isoformat(),
                 'cleanupPeriodDays': keep if keep is not None else '30 (default)',
                 'keeps_a_year': bool(keep and keep >= 366),
                 'days_of_logs': (dt.date.today() - dt.date.fromtimestamp(times[0])).days,
@@ -865,6 +945,8 @@ def main():
     ap.add_argument('--git', action='store_true', help='count your git commits too')
     ap.add_argument('--no-save', action='store_true', help="don't save month summaries")
     ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out (e.g. personal folders in work-only mode)')
+    ap.add_argument('--count', action='append', default=[], metavar='WORDS', help='count your messages that contain these words; repeat for more, use | for or')
+    ap.add_argument('--messages', metavar='FILE', help='also write your messages to FILE, one per line, leaving out skipped folders')
     ap.add_argument('--timezone', help='home time zone, such as America/Los_Angeles')
     a = ap.parse_args()
     if a.detect:
@@ -879,6 +961,8 @@ def main():
     kind, start, end, label = parse_period(a.period, now)
     skip = [x.strip() for x in a.skip_projects.split(',') if x.strip()]
     r = Reader(start, end, skip)
+    r.counters = [Counter(c) for c in a.count]
+    r.typed = [] if a.messages else None
     src = {
         'claude_code': r.claude(),
         'codex': r.codex(),
@@ -886,10 +970,25 @@ def main():
         'gemini_cli': r.gemini_cli(),
     }
 
+    if a.messages:
+        r.notes.append('Your messages are in %s. Delete that file when you are done.' % write_messages(a.messages, r.typed))
+    if a.count:
+        print(json.dumps({
+            'period': label, 'counts': [c.result() for c in r.counters],
+            'notes': r.notes + ['Counts cover logs still on this computer, and leave out messages over %d words because those are mostly pasted text.' % LONG],
+        }, indent=1, ensure_ascii=False))
+        return
+
     months, used = {}, {}
     for mo in months_between(start, end):
         mine = {p: b for (m, p), b in r.b.items() if m == mo}
         live = dict(freeze_month(mine), timezone=tz_name) if mine else None
+        if live:
+            for p in skip:
+                if p in live['projects']:
+                    live['projects'][p]['phrases'] = {}
+        if not a.no_save:
+            forget_phrases(mo, skip)
         snap = load_snap(mo)
         if live and not a.no_save:
             save_snap(mo, live)

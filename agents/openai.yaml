@@ -1,4 +1,4 @@
 interface:
   display_name: "/wrapped"
-  short_description: "Turn your month or year into an evidence-backed visual review and next-period plan from your local AI tools, memory, and connectors."
-  default_prompt: "Use $wrapped to make my Wrapped review and plan. Detect my local AI tools and memory files, show what you found, propose a draft energy audit and next-period plan to confirm, then build my page and Markdown plan."
+  short_description: "Turn your month or year into a visual review and a plan for what comes next, from your AI chats and connected apps."
+  default_prompt: "Use $wrapped to make my Wrapped. Welcome me, ask about my goal and what gives me energy, then build the whole page in one go."

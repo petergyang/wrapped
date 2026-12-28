@@ -1,6 +1,6 @@
 ---
 name: wrapped
-description: "Turn your month or year into an evidence-backed visual review and a grounded plan for what comes next, built locally from your AI tools (Claude Code, Codex, Antigravity, Gemini CLI, ChatGPT, Claude), memory files, git, calendar, meeting notes, and email. Use when someone asks for their Wrapped, a year or month in review, an end-of-year plan, or a monthly look back."
+description: "Turn your month or year into an evidence-backed visual review and a plan for what comes next, built from your AI tools (Claude Code, Codex, Antigravity, Gemini CLI, ChatGPT, Claude), memory files, git, calendar, meeting notes, and email. Use when someone asks for their Wrapped, a year or month in review, an end-of-year plan, or a monthly look back."
 ---
 
 # Wrapped
@@ -8,71 +8,81 @@ description: "Turn your month or year into an evidence-backed visual review and 
 Input: a period (month to date, year to date, or a past month or year).
 Output: one private interactive page (`~/wrapped/wrapped-<period>.html`) and one editable Markdown plan (`~/wrapped/plan-<next>.md`) that future runs read back to track progress.
 
-Scripts count and build. You read, judge, and write. The page is `assets/template.html`; only fill its `wrap-data` JSON. The writing bar, card fields, and privacy rules live inside that file (`<script id="make-mine-recipe">`). Read that recipe before writing. Commands, local tool paths, and script-to-card mapping live in [reference.md](reference.md).
+Scripts count and build. You read, judge, and write. The page is `assets/template.html`; only fill its `wrap-data` JSON. The writing bar, card fields, and privacy rules live inside that file (`<script id="make-mine-recipe">`). Read that recipe before writing. Commands, file paths, and script-to-card mapping live in [reference.md](reference.md). Run every command from this skill's folder.
 
-## 1. Local privacy and period
+The whole run is: welcome, one reply from the user, then the finished page. Never stop in between to show a text draft.
 
-On a first run, open with one clear reassurance: this skill runs locally on your computer, read-only, with no cloud database, no account, and no data sharing unless you choose to export a card.
+## 1. Pick the period
 
-If the request already names a period ("month", "year", "november", "2026"), use it. Otherwise ask and wait:
+Use the period the user named ("month", "november", "2026"). Otherwise don't ask:
 
-1. **Month to date** (this month so far + next month plan)
-2. **Year to date** (this year so far + next year plan)
+- **December:** this year so far, with a plan for next year.
+- **January:** last year, with a plan for this year.
+- **First week of any other month:** the month that just ended.
+- **Any other day:** this month so far, with a plan for next month.
 
-A past month or year works too. On a first run, ask this together with onboarding below.
-
-## 2. Onboarding (first run or `/wrapped settings`)
+## 2. Welcome (first run or `/wrapped settings`)
 
 Run this when `~/.config/wrapped/config.md` does not exist, or when the user asks to change settings.
 
-1. Run `python3 scripts/sessions.py --detect` to find which local AI tools are installed (**Claude Code, Codex/ChatGPT, Antigravity, Gemini CLI**), their local **session logs** and **memory files**, desktop apps, saved monthly summaries, and existing plan files. Check your own connected tools too: chat history or memory, calendar, email, meeting notes, Slack or Teams, task trackers, and docs.
-2. Show one table: **Source | Found | Goes back to | Included**. List both session logs and memory files for each detected local tool. For connectors write "connected". Include every work source you found by default, mark obvious non-work connectors (such as banking) off, and mark unreachable web/desktop chat apps clearly with a short note on how to include them (run there or paste an export).
-3. Ask everything in one numbered message:
-   1. Month to date or year to date (if not already named)?
-   2. Turn any source or memory folder off, or add a folder or doc (such as notes, journal, or a goal doc)?
-   3. What first name should the cards use?
-   4. Scope: **Work only** (default) or **Work and personal life**? In work-only mode, list any detected project folders that look personal (such as `family`) and ask which to skip.
-   5. People's names on cards: first names (default) or none?
-   6. Home time zone: is `computer_timezone` from `--detect` where they normally live and work? If they are traveling, use their home zone, or peak hours and busiest days will be wrong.
-4. If Claude Code or Gemini CLI keeps only 30 days of logs and does not reach the start of the period, say which months will be missing. For Claude Code (`keeps_a_year: false`), offer to set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`, changing it only on a yes. Note that `/wrapped` saves a monthly summary on every run so monthly runs keep the full year even without changing retention.
-5. Save answers to `~/.config/wrapped/config.md` in the format in [reference.md](reference.md) and show the file path.
+1. Run `python3 scripts/sessions.py --detect`, and check which of your own connected tools hold work (calendar, email, meeting notes, chat, task trackers, docs).
+2. Settle the settings yourself, using these defaults:
+   - **Sources:** every work source you found. Leave out banking, health, and other personal apps.
+   - **Name:** their first name from the account, git, or memory files.
+   - **Scope:** work only. Skip project folders that look personal, such as `family`.
+   - **People:** first names.
+   - **Time zone:** the zone they live in. If the computer disagrees with their calendar or memory files, they are probably traveling, so use the home zone. If you still can't tell, ask in question 3.
+3. Send one short, warm message like this, then wait for the reply. Name the real tools you found (up to three AI tools and three apps). No table, session counts, file paths, or settings list. With no connected apps, leave that part out and suggest a calendar or email in question 3.
+
+   > **Hey Sam, welcome to your Wrapped!**
+   >
+   > I'll look back at your 2026 and help you plan 2027. I'll read your chats in Claude Code and Codex, plus the apps you've connected, like Google Calendar, Granola, and Gmail. Then I'll turn it all into a page you can click through.
+   >
+   > This is your year in review, but I can do a month in review too. Just say `/wrapped november`.
+   >
+   > It's private: Wrapped has no server or account, and your page stays on your computer. I'll stick to work and skip folders that look personal, like `family`. This is your skill, so change anything you like.
+   >
+   > Before I start:
+   > 1. What's your big goal for 2027?
+   > 2. What gives you energy, and what do you love doing?
+   > 3. Anything else I should connect, or leave out?
+
+   Swap the year and month wording to fit the period. Mention skipped folders only if you skipped some. If a chat app they use can't be read from here (ChatGPT, Claude, or Cursor desktop), add half a line to question 3 offering to read an export.
+
+   If your sources cover much less than the period (for example, Claude Code only has the last 30 days and nothing else is connected), say how far back you can see and that a calendar or email would fill the gap.
+
+   Never say that everything runs locally or that nothing is sent to a server. You, the AI, process what you read under the same terms as any other chat.
+4. When they reply, save `~/.config/wrapped/config.md` in the format in [reference.md](reference.md). Say it takes about 10 minutes and that you'll open the page when it's ready. If they skip a question, carry on without asking again.
+
+**Later runs** skip the welcome. If no saved plan covers the next period or its year, ask questions 1 and 2 in one line. Otherwise use the goal in that plan and start right away.
 
 ## 3. Gather evidence
 
-- **Counts come only from scripts.** Run `python3 scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` when git is enabled and `--skip-projects <folders>` for skipped folders. Never estimate a count by eye.
-- **Read local memory files** that onboarding enabled (`MEMORY.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Codex `memories/`, Antigravity `knowledge/`) to pick up recurring goals, preferences, and context.
-- **Check for a previous plan.** If `~/wrapped/plan-<period>.md` (or `~/wrapped/plan-<YYYY>.md` during a monthly review) exists, read it so you can grade real progress against what the user planned (`prevPlan`).
-- **For a year, start from saved months.** Read `~/.config/wrapped/history/<YYYY-MM>.json` for months already wrapped, reuse their verified facts, and gather only the gaps. If you can run subagents, split the gaps by quarter and return dated facts rather than prose.
-- **Read connectors from `config.md` read-only.** Never send, post, accept, or modify anything. Scan titles and snippets first; open full items only to verify something you will write.
-- If a source is empty or fails, note it in one line and continue.
+- **Counts come only from scripts.** Run `python3 scripts/sessions.py --period <YYYY-MM|YYYY>`, adding `--git` when git is enabled and `--skip-projects <a,b>` for skipped folders. To count how often they said something, use `--count "too long|shorter"` with the same period and skipped folders. Never write your own counting code or estimate by eye.
+- **To read their messages,** add `--messages <scratch file>`, then read and search that file. It already leaves out skipped folders. Don't open the raw logs yourself.
+- **Read local memory files** that are turned on (`MEMORY.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Codex `memories/`, Antigravity `knowledge/`) for goals, preferences, and context.
+- **Check for a previous plan.** If `~/wrapped/plan-<period>.md` (or `~/wrapped/plan-<YYYY>.md` during a monthly review) exists, grade real progress against it (`prevPlan`). A goals doc works too.
+- **For a year, start from saved months.** Read `~/.config/wrapped/history/<YYYY-MM>.json` for months already wrapped and gather only the gaps.
+- **Read connectors read-only.** Never send, post, accept, or modify anything. Scan titles and snippets in small pages; open full items only to verify something you will write. Large results can fill your context, so save them to a scratch file and search that.
+- If a source is empty or fails, note it and continue.
 
-## 4. Proactive mirror and confirm
+## 4. Build the page
 
-Before generating the final HTML and plan, present a concise, evidence-backed summary in chat and propose a draft plan for the user to confirm. Never hand them blank journaling questions.
+1. Write the JSON described in the recipe to a scratch file outside any project repo. Set `source` to `"personal"` and `scope` to `"work only"` or `"work and personal"`. In `work and personal` mode, set `"private": true` on cards with personal details so the Share button warns before posting.
+2. **Start the plan from their answers.** Put their goal in `plan.goal` with `source: "you"`, and what they love in `plan.loves`. Every bet should move that goal and lean on what gives them energy. If they skipped the goal, infer one and set `source: "guess"`, which labels it on the page.
+3. Run `python3 scripts/build.py <data.json>`. It checks the JSON, saves history, and writes the page and the plan. Fix errors and warnings in the data, never in the template.
+4. Run every check in [eval.md](eval.md). Fix any failure and rebuild. To look at one card, open the page with `#card=3&flat` at the end of its address (0 is the cover).
+5. Open the page for them: run the same command with `--open`, or use your own browser or file viewer if the user can see it.
 
-Show:
+## 5. Hand it over
 
-1. **What your conversations and tools showed:** key counted numbers, top 3 themes or wins, one candid blind spot, and progress against any prior plan.
-2. **Suggested Energy Audit:** 2 to 3 things that seemed to give energy vs. 2 to 3 that created friction or drained time, each tied to evidence.
-3. **Suggested Plan for next year or next month:**
-   - **Theme** (short, plain phrase)
-   - **Top 3 Big Bets** (each with a concrete Q1 or next-month milestone)
-   - **Stopping / Not Doing** (2 to 3 recurring loops or commitments to cut)
-   - **3 things to hand to AI** (repeated tasks spotted in logs)
+Keep the message short, and don't repeat the cards in chat:
 
-Ask in one line: *"Tell me what to swap, cut, or add, or say **looks good** and I'll build your page and Markdown plan."*
+1. One line saying the page is open (or ready, if you couldn't open it), with its link, and that the plan is the last four screens.
+2. **Check before sharing:** the people named, and any card that mentions money, clients, or private plans. Skip this if there is nothing.
+3. One line: they can ask you to change anything, and **Share this card** saves a card as an image.
+4. End with one question, only if it applies:
+   - **Claude Code keeps logs for less than a year** (`keeps_a_year: false`): explain that it deletes old chats, so next year's Wrapped would miss them, and ask whether to keep them for 400 days. Only on a yes, set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`. Never fold this into another question.
+   - **Otherwise, after a monthly run:** offer once to run `/wrapped` on the 1st of each month. Set it up only on a yes.
 
-Skip this pause only if the user explicitly asked for a quick or zero-question run.
-
-## 5. Write data, build, and check
-
-1. Write the JSON described in `<script id="make-mine-recipe">` to a scratch file outside any project repo. Set `source` to `"personal"` and `scope` to `"work only"` or `"work and personal"`. Map script counts as shown in [reference.md](reference.md). In `work and personal` mode, set `"private": true` on cards with personal details (health, family, personal money) so the Share button warns before posting.
-2. Run `python3 scripts/build.py <data.json> --open`. It checks the JSON, saves history to `~/.config/wrapped/history/`, writes `~/wrapped/wrapped-<period>.html`, writes `~/wrapped/plan-<next>.md`, and opens the page. Fix errors in the data, never in the template.
-3. Run every check in [eval.md](eval.md) and fix any failure before presenting the result.
-4. In chat, list every person's name used and show the `unnoticed` card and `letter`. Ask what to cut or change before anything is shared, apply edits, and rebuild if needed.
-
-## 6. Hand it over
-
-Share both file paths: `~/wrapped/wrapped-<period>.html` and `~/wrapped/plan-<next>.md`. Remind the user that everything stayed local, each card has **Share this card** for a 1080x1350 PNG, and **1-page plan** prints or copies the plan as Markdown (and `plan-<next>.md` can be edited directly or opened with `/human-review`).
-
-After a monthly run, offer once to schedule `/wrapped` on the 1st of each month for the month that just ended, setting it up only on a yes.
+Delete scratch files that hold their messages when you're done.

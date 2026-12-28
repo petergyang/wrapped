@@ -1,7 +1,7 @@
 {
   "name": "wrapped",
   "version": "2.0.0",
-  "description": "Turn your month or year into an evidence-backed visual review and next-period plan, built locally from your AI tools, memory, and connectors.",
+  "description": "Turn your month or year into a visual review and a plan for what comes next, built from your AI chats, memory, and connected apps.",
   "author": {
     "name": "Peter Yang",
     "url": "https://creatoreconomy.so"
@@ -19,8 +19,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Wrapped",
-    "shortDescription": "Visual month/year review + grounded plan",
-    "longDescription": "Turn your month or year into an evidence-backed visual review and a grounded plan for what comes next.\n\nWrapped detects your local AI tools and memory files (Claude Code, Codex, Antigravity, Gemini CLI) plus optional connectors (calendar, meeting notes, email, git), proactively proposes a draft Energy Audit, Stopping list, and Top 3 Bets for you to confirm, then builds a private interactive card deck and an editable Markdown plan.\n\nRuns locally with no cloud database or data sharing. If you like this plugin, please star it on GitHub: https://github.com/petergyang/wrapped",
+    "shortDescription": "Visual month or year review + plan",
+    "longDescription": "Turn your month or year into a visual review and a plan for what comes next.\n\nWrapped reads your AI chats (Claude Code, Codex, Antigravity, Gemini CLI) and the apps you've connected (calendar, meeting notes, email, git). It asks about your goal and what gives you energy, then builds a private page you can click through, plus an editable plan.\n\nWrapped has no server or account, and your page stays on your computer. The AI you use processes what it reads, under its own terms. If you like this plugin, please star it on GitHub: https://github.com/petergyang/wrapped",
     "developerName": "Peter Yang",
     "category": "Productivity",
     "capabilities": [
@@ -32,9 +32,9 @@
     "privacyPolicyURL": "https://github.com/petergyang/wrapped/blob/main/PRIVACY.md",
     "termsOfServiceURL": "https://github.com/petergyang/wrapped/blob/main/TERMS.md",
     "defaultPrompt": [
-      "2026 review and 2027 plan",
-      "monthly review and next month plan",
-      "detect my local AI tools and run /wrapped"
+      "Make my 2026 Wrapped and 2027 plan",
+      "Make my Wrapped for this month",
+      "Change my Wrapped settings"
     ],
     "brandColor": "#D97757",
     "composerIcon": "./skills/wrapped/assets/thumb.png",

@@ -1,6 +1,6 @@
 # Wrapped
 
-Turn your month or year into an evidence-backed visual review and a grounded plan for what comes next, built locally from your AI tools, memory files, calendar, meetings, and git.
+Turn your month or year into a visual review and a plan for what comes next, built from your AI chats, calendar, meetings, email, and git.
 
 ![Tapping through a December Wrapped](assets/wrapped-demo.gif)
 
@@ -12,13 +12,13 @@ Coding agents also delete old sessions (Claude Code and Gemini CLI clear logs af
 
 ## What /wrapped does
 
-`/wrapped` reads your month or year across your local AI tools and connected apps, then turns it into full-screen paper cards you tap through plus an editable 1-page Markdown plan:
+`/wrapped` reads your month or year across your local AI tools and connected apps, then turns it into about 15 full-screen paper cards you tap through, plus an editable 1-page plan:
 
 - **The numbers:** messages, active days, streaks, and peak hours counted deterministically by a local script across Claude Code, Codex, Antigravity, and Gemini CLI.
-- **About you:** a real quote, your go-to move, the opinion you kept defending, and a suggested job title.
-- **Your work & people:** your biggest moments, top skills, tool charts (git, calendar, email, Slack), and the people you worked with most.
-- **Looking back:** how your last plan held up, a candid blind spot you might have missed, and how the way you work shifted.
-- **Your plan for next year or next month:** a proactive, evidence-backed **Energy Audit** (what gave vs. drained energy), **Top 3 Big Bets** with concrete milestones, **Stopping / Not Doing** list, **3 things to hand to AI**, and a closing letter.
+- **About you:** a real quote, your go-to move, and a suggested job title.
+- **Your work and people:** your biggest moments, two cards picked for you (top skills, git, calendar, email, or Slack), and the people you worked with most.
+- **Looking back:** how your last plan held up, and a candid blind spot you might have missed.
+- **Your plan for next year or next month:** the last four cards start from your goal and what gives you energy, then cover three bets, what to stop, what to hand to AI, and your first 30 days.
 - **Editable Markdown plan:** automatically saved to `~/wrapped/plan-<next>.md` (and viewable/printable inside the page) so next month's `/wrapped` checks real progress against what you planned.
 
 Every card needs real evidence. If a line would fit anyone, the skill rewrites it or cuts it.
@@ -48,11 +48,11 @@ Needs Python 3.9+ and zero third-party packages.
 Turn on memory or chat search, open a new chat, and paste:
 
 ```text
-Make my Wrapped (evidence-backed review + next-period plan) using the /wrapped skill at https://github.com/petergyang/wrapped
-1. Reassure me this stays private. Ask me: month or year (or a past period)?
-2. Review my available chats, memory, and connected tools (calendar, email, meeting notes, docs).
-3. Before building the final page, show what you found across my conversations and propose a draft Energy Audit, Stopping list, and Top 3 Bets for next year/month so I can confirm or tweak them.
-4. Build my visual Wrapped page using skills/wrapped/assets/template.html (change only the JSON data block) plus a 1-page Markdown plan.
+Make my Wrapped using the /wrapped skill at https://github.com/petergyang/wrapped
+1. Welcome me in a few friendly lines, then ask me three things in one message: my big goal for the next year or month, what gives me energy and I love doing, and anything else to connect or leave out. Wait for my answer.
+2. Read my chats, memory, and connected tools (calendar, email, meeting notes, docs).
+3. Build the whole page in one go using skills/wrapped/assets/template.html (change only the JSON data block). Don't stop to show me a text draft first.
+4. Show me the page, then tell me what to check before I share it.
 ```
 
 ## How to use /wrapped
@@ -68,27 +68,37 @@ Or name a period directly:
 /wrapped november
 ```
 
-On your first run, `/wrapped` automatically checks which local AI tools and memory files are on your computer (Claude Code, Codex/ChatGPT, Antigravity, Gemini CLI) plus any connected tools, shows one table of what it found, and lets you pick what to include.
+With no period, it does your year in December and January, and your month the rest of the time.
 
-Before generating the final page, it shows what your conversations revealed and **proactively suggests** your Energy Audit, Stopping list, and Top 3 Bets so you just confirm or tweak instead of filling out a blank questionnaire.
+On your first run, it says hello, tells you which chats and apps it will read, and asks three questions:
 
-When it finishes, your page opens in your browser and your editable plan is saved to `~/wrapped/plan-<next>.md` (ready to edit directly or review visually with [`/human-review`](https://github.com/petergyang/human-review)).
+1. What's your big goal for next year?
+2. What gives you energy, and what do you love doing?
+3. Anything else to connect, or leave out?
+
+Then it builds the whole page and opens it, usually in about 10 minutes. Ask for any change you want after you've seen it. Your plan is also saved to `~/wrapped/plan-<next>.md`, so you can edit it directly or with [`/human-review`](https://github.com/petergyang/human-review).
+
+By default it sticks to work and skips folders that look personal. Run `/wrapped settings` to change that.
 
 ![Cards from a real December Wrapped: the numbers, a suggested job title, and something you might not have noticed](assets/wrapped-cards.png)
 
-Before you share anything, `/wrapped` lists every person's name used and shows your candid blind spot and closing letter in chat so you can cut anything you want. **Share this card** exports any card as a 1080x1350 PNG, and warns if a card is marked private.
+When it's done, `/wrapped` points out anything to check before you share, like people's names or money. **Share this card** turns any card into a 1080x1350 image, and warns you if a card is marked private.
 
 ## Privacy
 
-Everything runs locally on your computer. There is no cloud database, no account, and no data sharing unless you explicitly export or post a card. Your agent logs and connectors are read-only. Monthly summaries save only counts, folder names, skill names, model names, and short phrases repeated 3+ times, never full prompts. Unofficial, and not affiliated with Spotify.
+Wrapped has no server, account, or tracking. The scripts run on your computer, and your page and plan are saved there. Only you can see them unless you share a card.
+
+The AI you run it with, such as Claude or Codex, does process what it reads, like in any other chat. Its privacy terms apply. The page also loads its fonts from Google Fonts.
+
+`/wrapped` only reads your logs and connected apps; it never changes them. Monthly summaries save counts, folder names, skill names, model names, and short phrases (2 to 6 words) you typed 3+ times, never longer messages. Folders you skip keep counts only. Unofficial, and not affiliated with Spotify.
 
 ## What's inside
 
-- [`SKILL.md`](skills/wrapped/SKILL.md) contains local-first onboarding, the proactive check-in, and the workflow.
+- [`SKILL.md`](skills/wrapped/SKILL.md) contains the welcome, the three questions, and the workflow.
 - [`reference.md`](skills/wrapped/reference.md) contains commands, detected tool/memory paths, settings, and card mappings.
 - [`eval.md`](skills/wrapped/eval.md) contains the pass/fail checks run before showing your page.
-- [`template.html`](skills/wrapped/assets/template.html) is the visual page, 1-page plan view, and embedded web-chat recipe.
-- [`sessions.py`](skills/wrapped/scripts/sessions.py) detects installed AI tools and memory files, counts sessions, and caches monthly summaries.
+- [`template.html`](skills/wrapped/assets/template.html) is the visual page, the plan view, and the recipe for web chats.
+- [`sessions.py`](skills/wrapped/scripts/sessions.py) detects installed AI tools and memory files, counts messages and phrases, and saves monthly summaries.
 - [`build.py`](skills/wrapped/scripts/build.py) validates your data, builds the HTML page, and exports `~/wrapped/plan-<next>.md`.
 - [`.codex-plugin/plugin.json`](.codex-plugin/plugin.json) and [`build_plugin.py`](scripts/build_plugin.py) package the ChatGPT/Codex plugin.
 

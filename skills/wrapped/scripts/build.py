@@ -70,7 +70,7 @@ def check(d):
         warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
     if d.get('scope') and d['scope'] not in ('work only', 'work and personal'):
         warn.append('"scope" should be "work only" or "work and personal"')
-    known = set(template_data()) | {'next', 'scope', 'prevPlan', 'energy', 'plan', 'futureLetter'}
+    known = set(template_data()) | {'scope', 'prevPlan', 'shift'}
     extra = sorted(set(d) - known)
     if extra:
         warn.append('these fields have no card and will be ignored: ' + ', '.join(extra))
@@ -87,9 +87,12 @@ def check(d):
     q = (d.get('quote') or {}).get('text') or ''
     if len(q.split()) > 20:
         warn.append('quote is %d words; keep it under 20' % len(q.split()))
-    for k, mx in (('moves', 4), ('awards', 3), ('automate', 3), ('themes', 5), ('flex', 3)):
+    for k, mx in (('moves', 4), ('awards', 3), ('automate', 3), ('themes', 5)):
         if len(d.get(k) or []) > mx:
             warn.append('%s has %d items; only the first %d show' % (k, len(d[k]), mx))
+    extras = bool((d.get('skills') or {}).get('top')) + len(d.get('flex') or []) + bool((d.get('shift') or {}).get('before'))
+    if extras > 2:
+        warn.append('skills, flex and shift add up to %d cards; only 2 show, in that order. Keep the best two' % extras)
     for f in d.get('flex') or []:
         if f.get('kind') not in ('chart', 'list', 'stat'):
             err.append('flex card "%s" needs kind chart, list or stat' % f.get('title'))
@@ -113,8 +116,21 @@ def check(d):
                 warn.append('energy.%s has %d items; only the first 4 show' % (ek, len(en[ek])))
     pl = d.get('plan') or {}
     if pl:
-        if len(pl.get('bets') or []) > 4:
-            warn.append('plan.bets has %d items; only the first 4 show' % len(pl['bets']))
+        goal = pl.get('goal')
+        if goal and (not isinstance(goal, dict) or not goal.get('text') or goal.get('source') not in ('you', 'guess')):
+            err.append('plan.goal must be {"text": "...", "source": "you" or "guess"}')
+        elif not goal:
+            warn.append('no plan.goal: the plan should start from what they want')
+        steps = (pl.get('start') or {}).get('steps') or []
+        if not steps:
+            warn.append('no plan.start.steps: the last card should say what to do first')
+        if len(steps) > 4:
+            warn.append('plan.start.steps has %d items; only the first 4 show' % len(steps))
+        for i, x in enumerate(steps):
+            if not x.get('when') or not x.get('task'):
+                err.append('plan.start.steps[%d] needs "when" and "task"' % i)
+        if len(pl.get('bets') or []) > 3:
+            warn.append('plan.bets has %d items; only the first 3 show' % len(pl['bets']))
         if len(pl.get('stop') or []) > 4:
             warn.append('plan.stop has %d items; only the first 4 show' % len(pl['stop']))
         if len(pl.get('habits') or []) > 3:
@@ -128,8 +144,8 @@ def check(d):
         for rx, what in PRIVATE:
             if rx.search(s):
                 err.append('%s contains %s. Take it out.' % (path, what))
-    if not (d.get('letter') or {}).get('text'):
-        warn.append('no letter: the last card will be missing')
+    if not pl:
+        warn.append('no plan: the page will only look back')
     return err, warn
 
 
@@ -137,8 +153,8 @@ def render_plan_md(d):
     pl = d.get('plan') or {}
     en = d.get('energy') or {}
     au = d.get('automate') or []
-    fl = d.get('futureLetter') or {}
-    if not (pl or en or au or fl):
+    goal, start = pl.get('goal') or {}, pl.get('start') or {}
+    if not (pl or en or au):
         return None
     name = d.get('name') or 'Your'
     prefix = "%s's " % name if name and name != 'You' else ''
@@ -146,10 +162,14 @@ def render_plan_md(d):
     lines = [
         '# %s%s Plan' % (prefix, next_label),
         '',
-        '> Built from your %s Wrapped (%s). Edit freely — future `/wrapped` runs read this file to check progress.' % (
+        '> Built from your %s Wrapped (%s). Edit it however you like. Future `/wrapped` runs read this file to check progress.' % (
             d.get('label') or '', d.get('period') or ''
         ),
     ]
+    if goal.get('text'):
+        lines += ['', '**Goal%s:** %s' % (' (my guess)' if goal.get('source') == 'guess' else '', goal['text'])]
+    if pl.get('loves'):
+        lines += ['', '**What I love doing:** %s' % pl['loves']]
     if pl.get('theme'):
         lines += ['', '**Theme:** %s' % pl['theme']]
     if pl.get('line'):
@@ -159,7 +179,7 @@ def render_plan_md(d):
         for b in pl['bets']:
             row = '- [ ] **%s**' % b['title']
             if b.get('milestone'):
-                row += ' — %s' % b['milestone']
+                row += ': %s' % b['milestone']
             lines.append(row)
             if b.get('why'):
                 lines.append('  - *Why:* %s' % b['why'])
@@ -167,8 +187,12 @@ def render_plan_md(d):
         lines += ['', '## Stopping / Not Doing', '']
         for s in pl['stop']:
             lines.append('- %s' % s)
+    if start.get('steps'):
+        lines += ['', '## %s' % (start.get('label') or ('First week' if d.get('kind') == 'month' else 'First 30 days')), '']
+        for x in start['steps']:
+            lines.append('- [ ] **%s:** %s' % (x['when'], x['task']))
     if pl.get('habits'):
-        lines += ['', '## Weekly Rhythms', '']
+        lines += ['', '## Habits', '']
         for h in pl['habits']:
             lines.append('- %s' % h)
     if en.get('gave') or en.get('drained'):
@@ -186,11 +210,6 @@ def render_plan_md(d):
         lines += ['', '## Hand to AI Next', '']
         for a in au:
             lines.append('- [ ] **%s:** %s *(evidence: %s)*' % (a.get('task', ''), a.get('how', ''), a.get('evidence', '')))
-    if fl.get('text'):
-        lines += ['', '## %s' % (fl.get('title') or ('Looking back from ' + (fl.get('date') or next_label))), '']
-        if fl.get('date'):
-            lines += ['*%s*' % fl['date'], '']
-        lines.append(fl['text'].strip())
     lines.append('')
     return '\n'.join(lines)
 

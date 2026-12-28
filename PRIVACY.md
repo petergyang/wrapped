@@ -1,8 +1,8 @@
 # Privacy
 
-Wrapped is a local-first skill and plugin. It does not run an external server, require an account, store your data in a cloud database, or share anything unless you explicitly choose to export or post a card.
+Wrapped has no server, account, or tracking. Your page and plan are saved on your computer, and nobody else can see them unless you share them. The page loads its fonts from Google Fonts.
 
-When run locally (in Claude Code, Codex, Antigravity, or Gemini CLI), the scripts read your local AI logs, memory files, and connected tools read-only on your machine. Monthly summaries saved to `~/.config/wrapped/history/sessions/` hold counts, folder names, skill names, model names, and short phrases repeated 3+ times, never full prompts.
+When run locally (in Claude Code, Codex, Antigravity, or Gemini CLI), the scripts read your local AI logs, memory files, and connected tools without changing them. The AI you run it with processes what it reads, like in any other chat, under that product's privacy terms. Monthly summaries saved to `~/.config/wrapped/history/sessions/` hold counts, folder names, skill names, model names, and short phrases (2 to 6 words) repeated 3+ times, never longer messages. Folders you skip keep counts only.
 
 When run in a hosted chat app (such as ChatGPT, Claude, or Gemini), the text you share is processed under that product's privacy terms.
 

@@ -6,6 +6,8 @@
 python3 scripts/sessions.py --detect            # local AI tools, logs, memory files, saved months, prior plans
 python3 scripts/sessions.py --period 2026-12    # one month (month to date if current month)
 python3 scripts/sessions.py --period 2026 --git # one year (year to date if current year) + git commits
+python3 scripts/sessions.py --period 2026 --count "too long|shorter"  # count messages that contain these words
+python3 scripts/sessions.py --period 2026 --messages msgs.txt  # also write their messages to a file to read and search
 python3 scripts/build.py data.json --open       # check, save history, build HTML + Markdown plan, open
 python3 scripts/build.py data.json --check      # validate JSON only
 python3 scripts/build.py --sample --open        # build and open the Sam example page
@@ -22,19 +24,19 @@ Both scripts require Python 3.9+ and zero third-party packages. Archived Codex s
 | Antigravity | `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
 | Gemini CLI | `~/.gemini/tmp/*/chats/*.json`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
 
-Desktop apps without plain-text local logs (ChatGPT Desktop, Claude Desktop, Cursor) are noted by `--detect` so onboarding can explain how to include them via web chat or pasted exports.
+Desktop apps without plain-text local logs (ChatGPT Desktop, Claude Desktop, Cursor) are noted by `--detect` so the welcome can offer to read an export.
 
 ## Files
 
 | Path | What it holds |
 |---|---|
-| `~/.config/wrapped/config.md` | Saved onboarding settings |
+| `~/.config/wrapped/config.md` | Saved settings |
 | `~/.config/wrapped/history/sessions/<YYYY-MM>.json` | Monthly AI session counts, saved by every `sessions.py` run |
 | `~/.config/wrapped/history/<YYYY-MM or YYYY>.json` | Full Wrapped data behind each run, saved by `build.py` |
 | `~/wrapped/wrapped-<YYYY-MM or YYYY>.html` | Private visual Wrapped + Plan pages |
 | `~/wrapped/plan-<YYYY or YYYY-MM>.md` | Editable Markdown plan for the next year or month |
 
-Saved session months hold counts, project folder names, skill names, model names, and short phrases (2 to 6 words) typed 3+ times. They never store full prompts.
+Saved session months hold counts, project folder names, skill names, model names, and short phrases (2 to 6 words) typed 3+ times. Skipped folders keep counts only, never phrases.
 
 ## Settings file
 
@@ -49,7 +51,7 @@ Time zone: America/Los_Angeles
 
 ## Sources
 - [x] Claude Code logs (~/.claude/projects)
-- [x] Claude Code memory (~/.claude/projects/*/memory)
+- [x] Claude Code memory (~/.claude/projects/*/memory, ~/.claude/CLAUDE.md)
 - [x] Codex logs (~/.codex/sessions)
 - [x] Codex memory (~/.codex/memories)
 - [x] Antigravity logs (~/.gemini/antigravity/brain)
@@ -63,7 +65,11 @@ Time zone: America/Los_Angeles
 - [x] Custom: ~/Documents/weekly-notes (my Friday notes)
 ```
 
-`Scope` is `work only` or `work and personal`. `Skip folders` maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so onboarding does not ask again.
+`Scope` is `work only` or `work and personal`. `Skip folders` maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so later runs leave them out.
+
+## Counting phrases
+
+`--count` finds whole words in any letter case; `|` means or, and you can repeat the flag. Use `messages` on cards. `whole_message` is how often the phrase was the entire message. Messages over 100 words are left out because they are mostly pasted text, and `left_out_long_messages` says how many matched. Read the `examples` before you write a claim: a word can match for the wrong reason.
 
 ## From `sessions.py` to cards
 
@@ -73,24 +79,29 @@ Time zone: America/Los_Angeles
 | `totals.by_agent` | Breakdown across Claude Code, Codex, Antigravity, Gemini CLI (optional `flex` list) |
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
 | `skills` | `skills.top` (first 5); unused installed skills go in `skills.idle` and `skills.idleExamples` |
-| `repeated_phrases` | Candidates for `quote` and `signature` (confirm context before using) |
+| `repeated_phrases` | Candidates for `quote` and `signature` (confirm the count with `--count`) |
 | `projects` | Candidates for `moves` and `themes` (use plain descriptions for private folders) |
 | `by_month` (year) or `by_day` (month, roll into weeks) | `flex` chart |
 | `git.by_month`, `git.commits`, `git.top_repos` | `flex` chart or list |
+| `weekdays_mon_first` | `flex` chart of messages by day of the week |
 | `longest_session`, `busiest_day` | `flex` stat or evidence for `unnoticed` |
 | `models_by_sessions` | Optional `flex` list if the user cares about models |
 | `months_from` | Explains which months came from saved summaries after logs expired |
 
 For `shift.beforeStat` and `shift.afterStat`, always pass `{"value": "...", "label": "..."}`.
 
-## Plan fields and compounding loop
+## The deck
 
-- `prevPlan`: populate when `~/wrapped/plan-<period>.md` (or the active annual plan) exists. Grade each item `done`, `progress`, or `dropped` using real evidence.
-- `energy`: populate `gave` and `drained` (up to 4 items each) from evidence confirmed in the proactive check-in.
-- `plan`: populate `nextLabel` (`"2027"` or `"January 2027"`), `theme`, `line`, `bets` (up to 4, each with `title`, `milestone`, `why`), `stop` (up to 4 anti-goals or commitments to drop), and `habits` (up to 3 weekly rhythms).
-- `futureLetter`: optional closing note dated the end of the next period (`"December 31, 2027"`).
+A cover plus at most 15 cards. Only two of `skills`, `flex`, and `shift` show in total, in that order. The page ends with four plan cards:
 
-When `build.py` runs, it writes both `~/wrapped/wrapped-<period>.html` and `~/wrapped/plan-<next>.md`. Future runs detect `~/wrapped/plan-*.md` automatically via `sessions.py --detect`.
+1. **Goal:** `plan.goal`, `plan.loves`, `energy.gave`, `energy.drained`
+2. **Three bets:** `plan.theme`, `plan.line`, `plan.bets`
+3. **What to stop, and what to hand to AI:** `plan.stop`, `automate`
+4. **First 30 days** (or first week, for a month): `plan.start.steps`, `plan.habits`
+
+`prevPlan` shows when an earlier plan or goals doc exists. Grade each item `done`, `progress`, or `dropped` using real evidence.
+
+`build.py` also writes the plan to `~/wrapped/plan-<next>.md`, and `sessions.py --detect` finds it on the next run.
 
 ## What month and year change on the page
 
