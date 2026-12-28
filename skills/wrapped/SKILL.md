@@ -33,6 +33,7 @@ Run this when `~/.config/wrapped/config.md` does not exist, or when the user ask
    3. What first name should the cards use?
    4. Scope: **Work only** (default) or **Work and personal life**? In work-only mode, list any detected project folders that look personal (such as `family`) and ask which to skip.
    5. People's names on cards: first names (default) or none?
+   6. Home time zone: is `computer_timezone` from `--detect` where they normally live and work? If they are traveling, use their home zone, or peak hours and busiest days will be wrong.
 4. If Claude Code or Gemini CLI keeps only 30 days of logs and does not reach the start of the period, say which months will be missing. For Claude Code (`keeps_a_year: false`), offer to set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`, changing it only on a yes. Note that `/wrapped` saves a monthly summary on every run so monthly runs keep the full year even without changing retention.
 5. Save answers to `~/.config/wrapped/config.md` in the format in [reference.md](reference.md) and show the file path.
 

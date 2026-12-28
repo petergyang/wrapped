@@ -45,6 +45,7 @@ Name: Sam
 Scope: work only
 Skip folders: family
 People: first names
+Time zone: America/Los_Angeles
 
 ## Sources
 - [x] Claude Code logs (~/.claude/projects)
@@ -62,7 +63,7 @@ People: first names
 - [x] Custom: ~/Documents/weekly-notes (my Friday notes)
 ```
 
-`Scope` is `work only` or `work and personal`. `Skip folders` maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. Sources the user turned off stay unchecked so onboarding does not ask again.
+`Scope` is `work only` or `work and personal`. `Skip folders` maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so onboarding does not ask again.
 
 ## From `sessions.py` to cards
 

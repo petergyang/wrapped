@@ -22,6 +22,9 @@ you typed 3+ times. Never full prompts.
   sessions.py --period 2026 --git      also count your git commits in the repos you worked in
   sessions.py --period 2026 --skip-projects family,taxes
                                        leave personal folders out (work-only mode)
+  sessions.py --period 2026 --timezone America/Los_Angeles
+                                       count days and hours in this time zone. Without the flag it uses
+                                       "Time zone:" in ~/.config/wrapped/config.md, then this computer's.
 """
 import argparse, collections, datetime as dt, glob, json, os, re, subprocess, sys
 
@@ -33,6 +36,7 @@ ANTIGRAVITY_DIR = os.environ.get('ANTIGRAVITY_HOME') or os.path.join(GEMINI_DIR,
 STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config'), 'wrapped')
 SNAP_DIR = os.path.join(STATE, 'history', 'sessions')
 OUT_DIR = os.path.expanduser('~/wrapped')
+TZ = None  # home time zone, set in main(). None means this computer's time zone.
 
 BUILTIN_CMDS = {
     'clear', 'compact', 'model', 'config', 'help', 'login', 'logout', 'resume', 'mcp', 'init', 'cost',
@@ -56,13 +60,42 @@ def local(ts):
     if isinstance(ts, (int, float)):
         try:
             sec = ts / 1000.0 if ts > 1e12 else float(ts)
-            return dt.datetime.fromtimestamp(sec).astimezone()
+            return dt.datetime.fromtimestamp(sec).astimezone(TZ)
         except Exception:
             return None
     try:
-        return dt.datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone()
+        return dt.datetime.fromisoformat(str(ts).replace('Z', '+00:00')).astimezone(TZ)
     except Exception:
         return None
+
+
+def month_start(y, m):
+    """Midnight on the 1st, in the home time zone."""
+    d = dt.datetime(y, m, 1)
+    return d.replace(tzinfo=TZ) if TZ else d.astimezone()
+
+
+def computer_timezone():
+    """This computer's time zone name, such as America/Los_Angeles, or None if it can't be read."""
+    name = os.environ.get('TZ') or os.path.realpath('/etc/localtime').partition('zoneinfo/')[2]
+    return name or None
+
+
+def saved_timezone():
+    try:
+        with open(os.path.join(STATE, 'config.md'), encoding='utf-8') as fh:
+            m = re.search(r'^Time zone:[ \t]*(\S+)', fh.read(), re.M | re.I)
+            return m.group(1) if m else None
+    except OSError:
+        return None
+
+
+def load_timezone(name):
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except Exception:
+        sys.exit('unknown time zone "%s": use a name like America/Los_Angeles' % name)
 
 
 def phrase(text):
@@ -247,7 +280,7 @@ class Reader:
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
                     continue
-                if m and dt.datetime(*map(int, m.groups())).astimezone() >= self.end:
+                if m and dt.datetime(*map(int, m.groups())).astimezone() >= self.end + dt.timedelta(days=1):  # names use the time zone of that day
                     continue
                 lines = self._open(f)
                 if lines is None:
@@ -491,9 +524,22 @@ def load_snap(month):
         return None
 
 
+def saw_more(month, snap, live, tz_name):
+    """True if a saved month counted more than the logs still on disk do."""
+    if not snap or (live and snap.get('v') != live['v']):
+        return False
+    moved = 0
+    if snap.get('timezone') and snap['timezone'] != tz_name:
+        # Another time zone can move the first or last day's messages into the next month over.
+        y, m = map(int, month.split('-'))
+        last = dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)
+        moved = max(sum(x['days'].get(d, 0) for x in snap['projects'].values()) for d in (month + '-01', last.isoformat()))
+    return snap.get('prompts', 0) - moved > (live['prompts'] if live else 0)
+
+
 def save_snap(month, fb):
     old = load_snap(month)
-    if old and old.get('v') == fb.get('v') and old.get('prompts', 0) > fb['prompts']:
+    if saw_more(month, old, fb, fb.get('timezone')):
         return 'kept'  # an earlier read saw more of this month than is left on disk
     os.makedirs(SNAP_DIR, exist_ok=True)
     fb = dict(fb, saved=dt.datetime.now().astimezone().isoformat(timespec='seconds'))
@@ -504,7 +550,7 @@ def save_snap(month, fb):
 
 def months_between(start, end):
     y, m = start.year, start.month
-    while dt.datetime(y, m, 1).astimezone() < end:
+    while month_start(y, m) < end:
         yield '%04d-%02d' % (y, m)
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
@@ -582,8 +628,8 @@ def git_commits(projects_cwds, start, end):
         r = subprocess.run([
             'git', '-C', top, 'log', '--all', '--no-merges', '--author=' + me,
             '--since=' + start.isoformat(), '--until=' + end.isoformat(), '--format=%ad',
-            '--date=format:%Y-%m',
-        ], capture_output=True, text=True)
+            '--date=format-local:%Y-%m',
+        ], capture_output=True, text=True, env=dict(os.environ, TZ=str(TZ)) if TZ else None)
         for m in r.stdout.split():
             by_month[m] += 1
             by_repo[os.path.basename(top)] += 1
@@ -644,20 +690,19 @@ def cwds_seen(start, skip=()):
 
 # ---------------------------------------------------------------- periods & detection
 def parse_period(s, now):
-    tz = now.tzinfo
     if s in (None, 'month', 'mtd'):
         s = now.strftime('%Y-%m')
     if s in ('year', 'ytd'):
         s = str(now.year)
     if re.fullmatch(r'\d{4}', s):
         y = int(s)
-        start = dt.datetime(y, 1, 1, tzinfo=tz)
-        end = min(dt.datetime(y + 1, 1, 1, tzinfo=tz), now)
+        start = month_start(y, 1)
+        end = min(month_start(y + 1, 1), now)
         return 'year', start, end, str(y)
     if re.fullmatch(r'\d{4}-\d{2}', s):
         y, m = map(int, s.split('-'))
-        start = dt.datetime(y, m, 1, tzinfo=tz)
-        nxt = dt.datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=tz)
+        start = month_start(y, m)
+        nxt = month_start(y + (m == 12), m % 12 + 1)
         end = min(nxt, now)
         return 'month', start, end, start.strftime('%B %Y')
     sys.exit('period must be YYYY, YYYY-MM, month or year')
@@ -685,6 +730,8 @@ def detect():
         'saved_plans': [],
         'recent_projects': [],
         'config': os.path.exists(os.path.join(STATE, 'config.md')),
+        'computer_timezone': computer_timezone(),
+        'saved_timezone': saved_timezone(),
     }
 
     # Claude Code
@@ -818,11 +865,17 @@ def main():
     ap.add_argument('--git', action='store_true', help='count your git commits too')
     ap.add_argument('--no-save', action='store_true', help="don't save month summaries")
     ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out (e.g. personal folders in work-only mode)')
+    ap.add_argument('--timezone', help='home time zone, such as America/Los_Angeles')
     a = ap.parse_args()
     if a.detect:
         print(json.dumps(detect(), indent=1))
         return
-    now = dt.datetime.now().astimezone()
+    global TZ
+    tz_name = a.timezone or saved_timezone()
+    if tz_name:
+        TZ = load_timezone(tz_name)
+    tz_name = tz_name or computer_timezone()
+    now = dt.datetime.now().astimezone(TZ)
     kind, start, end, label = parse_period(a.period, now)
     skip = [x.strip() for x in a.skip_projects.split(',') if x.strip()]
     r = Reader(start, end, skip)
@@ -836,14 +889,17 @@ def main():
     months, used = {}, {}
     for mo in months_between(start, end):
         mine = {p: b for (m, p), b in r.b.items() if m == mo}
-        live = freeze_month(mine) if mine else None
+        live = dict(freeze_month(mine), timezone=tz_name) if mine else None
         snap = load_snap(mo)
         if live and not a.no_save:
             save_snap(mo, live)
-        if snap and (not live or (snap.get('v') == live['v'] and snap['prompts'] > live['prompts'])):
+        if saw_more(mo, snap, live, tz_name):
             months[mo], used[mo] = snap, 'saved summary (logs since deleted)'
         elif live:
             months[mo], used[mo] = live, 'logs'
+    other_tz = [mo for mo, m in months.items() if m.get('timezone') and tz_name and m['timezone'] != tz_name]
+    if other_tz:
+        r.notes.append('Saved summaries for %s were counted in another time zone, so their days and hours may be shifted.' % ', '.join(other_tz))
     t = combine(months, skip)
     if t['old_format'] and skip:
         r.notes.append('Saved summaries for %s predate folder filtering, so skipped folders are still counted there.' % ', '.join(t['old_format']))
@@ -856,10 +912,10 @@ def main():
             'kind': kind, 'label': label, 'start': start.date().isoformat(),
             'end': (end - dt.timedelta(seconds=1)).date().isoformat(),
             'to_date': end < (
-                dt.datetime(start.year + 1, 1, 1, tzinfo=start.tzinfo) if kind == 'year' else
-                dt.datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=start.tzinfo)
+                month_start(start.year + 1, 1) if kind == 'year' else
+                month_start(start.year + (start.month == 12), start.month % 12 + 1)
             ),
-            'days_in_period': span,
+            'days_in_period': span, 'timezone': tz_name,
         },
         'sources': src, 'months_from': used,
         'totals': {
