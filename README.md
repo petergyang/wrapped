@@ -2,7 +2,7 @@
 
 Turn your month or year into a visual review and a plan for what comes next, built from your AI chats, calendar, meetings, email, and git.
 
-![Tapping through a December Wrapped](assets/wrapped-demo.gif)
+![Tapping through an example 2026 Wrapped, from the numbers to the 2027 plan](assets/wrapped-demo.gif)
 
 ## Problem
 
@@ -14,9 +14,9 @@ Coding agents also delete old sessions (Claude Code and Gemini CLI clear logs af
 
 `/wrapped` reads your month or year across your local AI tools and connected apps, then turns it into about 15 full-screen paper cards you tap through, ending with a plan:
 
-- **The numbers:** messages, active days, streaks, and peak hours counted deterministically by a local script across Claude Code, Codex, Antigravity, and Gemini CLI.
+- **The numbers:** messages, active days, streaks, and peak hours counted by a script on your computer across Claude Code, Codex, Antigravity, and Gemini CLI.
 - **What you built:** your commits by month and your top projects.
-- **Your work:** your biggest moments and your most-used skills.
+- **Your work:** your biggest moments, your most-used skills, and what your chats were about.
 - **About you:** a real quote, your go-to move, and a suggested job title.
 - **Your people:** who you worked with most, and a few thank-yous.
 - **The honest part:** what you didn't finish, and a blind spot you might have missed.
@@ -81,7 +81,7 @@ Then it takes a few minutes to build the whole page and open it. Ask for any cha
 
 It reads all your project folders. To leave something out, say so in question 3 or run `/wrapped settings`.
 
-![Cards from a real December Wrapped: the numbers, a suggested job title, and something you might not have noticed](assets/wrapped-cards.png)
+![Four cards from my own 2026 Wrapped: the numbers, what I built, a suggested job title, and four moments](assets/wrapped-cards.png)
 
 **Share this card** turns any card into a 1080x1350 image, and warns you if a card is marked private.
 
@@ -91,7 +91,7 @@ Wrapped has no server, account, or tracking. The scripts run on your computer, a
 
 The AI you run it with, such as Claude or Codex, does process what it reads, like in any other chat. Its privacy terms apply. The page also loads its fonts from Google Fonts.
 
-`/wrapped` only reads your logs and connected apps; it never changes them. Monthly summaries save counts, folder names, skill names, model names, and short phrases (2 to 6 words) you typed 3+ times, never longer messages. Folders you skip keep counts only. Unofficial, and not affiliated with Spotify.
+`/wrapped` only reads your logs and connected apps; it never changes them. Monthly summaries save counts, folder names, skill names, model names, and short phrases (2 to 6 words) you typed 3+ times, never longer messages. While it works, it keeps your messages in a temporary file on your computer, and your AI is told to delete it at the end. Folders you skip keep counts only. Unofficial, and not affiliated with Spotify.
 
 ## What's inside
 

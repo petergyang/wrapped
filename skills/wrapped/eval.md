@@ -4,7 +4,7 @@ Answer each check with pass or fail before showing the page. Fix any failure in 
 
 ## Evidence
 
-1. Does every number come from `sessions.py` (including `--count`) or a connector count, never an estimate or your own code?
+1. Does every number come from `sessions.py` (including `--count`), a short script, or a connector count, never an estimate?
 2. Does every card cite a real count or two to three concrete examples?
 3. Is `quote.text` something the user actually typed or said, under 20 words?
 4. Are fields with no evidence left null or empty so their cards disappear?
