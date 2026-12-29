@@ -94,6 +94,7 @@ body.flat #gl{display:none}
 .hours i{display:block;background:var(--blue);border-radius:3px 3px 0 0;min-height:2px}
 .hours i.pk{background:var(--coral)}
 .hours em{position:absolute;font:600 14px/1 var(--sans);font-style:normal;white-space:nowrap;transform:translateX(-50%)}
+.fine{font-size:12.5px;line-height:1.45;color:var(--mute);margin-top:8px}
 .hx{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-top:6px}
 
 /* themes */
@@ -359,7 +360,7 @@ everything below about the bar, the fields and privacy still applies.
    3. Anything else I should know about? You can voice dictate if that's easier.
    Set kind ("month" or "year"), label ("December 2026" or "2026"), year, toDate (true while the
    period is still going) and period (the dates you have evidence for, like "Dec 1 to 26"). If that is much less
-   than the period, say so in the tagline or peakNote ("since Nov 20").
+   than the period, or one tool's logs start late, say so in numbers.footnote.
 
 THE BAR. The person should finish feeling seen, a little called out, and clear on what to do next.
 Every card needs evidence: an exact count when you can truly count it, otherwise two or three
@@ -395,9 +396,11 @@ sentence states a fact, a number or an example.
      scope: "work only" or "work and personal". sources: as above.
    - tagline: one plain line for the cover about what the period was.
    - numbers: {tiles: 4 {value, label}, hours: 24 numbers 0 to 100 for when they work,
-     peakNote: one line}. Only figures you can stand behind.
-   - themes: up to 5 {title, share, line}; shares sum to 100. Work them out from message counts by
-     project, not by feel.
+     peakNote: one line, footnote}. Only figures you can stand behind. footnote is small text for
+     when each tool's logs start, if that is later than the period ("Counts start Feb 28 for Codex
+     and Jul 7 for Claude Code."). Leave it out when the logs cover the whole period.
+   - themes: up to 5 {title, share, line}; shares sum to 100. Group chats by what they were about,
+     not by folder or project, and weigh each chat by its messages.
    - quote: {text, by, when, line}: something they actually said or typed, under 20 words, that
      sums up how they work. line explains why it's typical.
    - signature: {title, count, line}: the move they made over and over, with a count. Shares a card
@@ -448,8 +451,8 @@ sentence states a fact, a number or an example.
    - energy: {gave: up to 4 strings, drained: up to 4 strings, private}. Lead
      both with what they told you, then add what the evidence shows, and back anything you inferred.
      If the two disagree, say so plainly.
-   - automate: up to 3 {task, how, evidence}: repeated work the AI should take over next. Keep how to
-     one short sentence. It shows on the card; evidence shows only when how is empty.
+   - automate: up to 3 {task, how}: repeated work the AI should take over next. Keep how to one
+     short sentence.
 
 4. PEOPLE AND PRIVACY.
    - Always omit emails, phone numbers, secret keys, precise addresses, and anything someone said
@@ -739,17 +742,14 @@ sentence states a fact, a number or an example.
  "automate": [
   {
    "task": "Your weekly plan, every Sunday",
-   "evidence": "You asked for it 44 times, almost always on Sunday evening.",
    "how": "A scheduled task drafts it from your calendar."
   },
   {
    "task": "Meeting recaps",
-   "evidence": "You pasted notes from 38 calls and asked for the same three things.",
    "how": "It pulls owners, dates and the decision after each call."
   },
   {
    "task": "The Friday update",
-   "evidence": "You wrote 41 of them and cut each one by about half.",
    "how": "Give your new agent your “shorter” rule."
   }
  ],
@@ -951,6 +951,7 @@ sentence states a fact, a number or an example.
           <em style="${px > 62 ? 'right:0;transform:none' : px < 38 ? 'left:0;transform:none' : 'left:' + px + '%'};bottom:calc(${ph}% + 8px)">${esc(fmtHour(peak))} is your busiest hour</em></div>
         <div class="hx"><span>12 am</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span></div>` : ''}
         ${N.peakNote ? `<p class="tx" style="margin-top:14px">${esc(N.peakNote)}</p>` : ''}
+        ${N.footnote ? `<p class="fine">${esc(N.footnote)}</p>` : ''}
       </div>`, { lead: 'First, the numbers', rows: tiles.map(t => [t.value, t.label]), icon: 'bars' });
   }
 
@@ -975,9 +976,9 @@ sentence states a fact, a number or an example.
   }
 
   // themes
-  const TH = (D.themes || []).slice(0, 5), tMax = Math.max(...TH.map(t => +t.share || 0), 1);
+  const TH = (D.themes || []).slice(0, 5);
   if (TH.length) add('numbers', `${lead('Here’s what you came to me for')}
-    <div class="note"><ul class="th">${TH.map(t => `<li><b>${esc(t.title)}</b><em>${esc(t.share)}%</em><span>${esc(t.line)}</span><s><i style="width:${(+t.share || 0) / tMax * 100}%"></i></s></li>`).join('')}</ul></div>`,
+    <div class="note"><ul class="th">${TH.map(t => `<li><b>${esc(t.title)}</b><em>${esc(t.share)}%</em><span>${esc(t.line)}</span><s><i style="width:${Math.min(100, +t.share || 0)}%"></i></s></li>`).join('')}</ul></div>`,
     { lead: 'Here’s what you came to me for', rows: TH.map(t => [t.share + '%', t.title]), icon: 'bars' });
 
   // biggest moves
@@ -1124,7 +1125,7 @@ sentence states a fact, a number or an example.
   if (stops.length || AU.length) {
     const ld = stops.length && AU.length ? 'What to stop, and what to hand me' : stops.length ? 'What to stop' : 'What to hand me';
     const stopHTML = stops.length ? `<div class="stopping"><p>Stop doing</p><ul>${stops.map(x => { const [t, l] = stopParts(x); return `<li><b>${esc(t)}</b>${esc(l)}</li>`; }).join('')}</ul></div>` : '';
-    const autoHTML = AU.length ? `<div class="g0"><p>Hand to your AI</p><ul>${AU.map(a => `<li><b>${esc(a.task)}</b>${esc(a.how || a.evidence)}</li>`).join('')}</ul></div>` : '';
+    const autoHTML = AU.length ? `<div class="g0"><p>Hand to your AI</p><ul>${AU.map(a => `<li><b>${esc(a.task)}</b>${esc(a.how)}</li>`).join('')}</ul></div>` : '';
     add('plan', `${lead(ld)}
       <div class="note"><h2 class="hl">Make room for the bets</h2><div class="groups" style="margin-top:clamp(16px,2.4vh,24px)">${stopHTML}${autoHTML}</div></div>`,
       { lead: ld, rows: (stops.length ? stops.map(x => ['Stop', stopParts(x)[0]]) : AU.map(a => ['Hand off', a.task])), icon: 'bolt', small: true }, '', planPriv);

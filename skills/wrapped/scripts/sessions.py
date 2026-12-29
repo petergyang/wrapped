@@ -29,8 +29,14 @@ you typed 3+ times. Never full prompts.
                                        only count your messages that contain these words (| means or)
   sessions.py --period 2026 --messages <file>
                                        also write your messages to a file to read and search
+  sessions.py --from <file> --count "slop"
+                                       count words in that file, without reading the logs again
+  sessions.py --period 2026 --chats <file>
+                                       also list your biggest chats, and a sample of the rest, to label by topic
+  sessions.py --themes <chats file> <labels file>
+                                       add up messages per theme. Labels: one "number<TAB>theme" line per chat
 """
-import argparse, collections, datetime as dt, glob, json, os, re, subprocess, sys
+import argparse, collections, concurrent.futures, datetime as dt, glob, json, os, re, subprocess, sys
 
 HOME = os.path.expanduser('~')
 CLAUDE_DIR = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(HOME, '.claude')
@@ -50,11 +56,19 @@ BUILTIN_CMDS = {
     'goal', 'browser', 'plan', 'grill-me', 'teamwork', 'learn', 'boost', 'swarm',
 }
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
+NO_PROJECT = 'Chats without a project'
+# folders the Codex and Claude apps make for a chat that has no project, often named after its first message
+NO_PROJECT_RE = re.compile(r'/Documents/Codex/\d{4}-\d\d-\d\d/|/Claude/(?:scratch-workspaces|local-agent-mode-sessions)/')
+WORKERS = 4  # logs read at the same time
+SMALL = 100_000_000  # bytes. Below this, one process is as fast.
+CHATS_SHARE, CHATS_TOP, CHATS_SAMPLE = .8, 200, 40  # --chats lists the biggest chats, then samples the rest
 TOP = {'skills': 15, 'projects': 40, 'models': 6, 'phrases': 25}
 SKILL_PATH_RE = re.compile(r'/skills/([\w-]+)/SKILL\.md$')
 USER_REQ_RE = re.compile(r'<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>', re.S)
 LONG = 100  # words. Longer messages are mostly pasted text, so --count reports them separately.
 PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
+CUT = 4000  # characters kept of each message in the --messages file
+PASTED = ' [pasted text] '
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
 AUTOMATED = ('Automation: ', 'Background (from the session that started this one)')  # scheduled runs and briefs written by an AI
 CODEX_PREAMBLE = ('# Files mentioned by the user', '# Files pasted by the user', '# In app browser')
@@ -117,12 +131,22 @@ def short_path(p):
     return p
 
 
+def infer_project_from_command(cmd):
+    """The first project folder named in a shell command. Stops at spaces, quotes and shell operators."""
+    m = re.search(
+        r'(?:~|\$HOME|/Users/[\w.-]+|/home/[\w.-]+)/(?:[\w.@+-]+/)*?(?:Projects|projects|Code|code|repos|src|workspace|dev)/([\w.@+-]+)', cmd or '')
+    return m.group(1) if m else None
+
+
 def infer_project_from_path(p):
     """Infer a stable project folder name from a file or directory path."""
     if not p or not isinstance(p, str):
         return None
+    p = p.strip().strip('"\'').rstrip()
     if p.startswith(TEMP_DIRS):
         return None
+    if NO_PROJECT_RE.search(p):
+        return NO_PROJECT
     m = re.search(r'/(?:Projects|projects|Code|code|repos|src|workspace|dev)/([^/]+)', p)
     if m:
         return m.group(1)
@@ -154,12 +178,12 @@ def new_bucket():
         'prompts': 0, 'sessions': set(), 'days': collections.Counter(), 'hours': [0] * 24, 'weekdays': [0] * 7,
         'agents': collections.Counter(), 'skills': collections.Counter(), 'projects': collections.Counter(),
         'models': collections.defaultdict(set),
-        'phrases': collections.Counter(), 'session_prompts': collections.Counter(), 'session_info': {},
+        'phrases': collections.Counter(), 'session_prompts': collections.Counter(), 'session_info': {}, 'agent_first': {},
     }
 
 
 class Counter:
-    """Counts typed messages that contain a phrase, so nobody has to count by eye or write their own code."""
+    """Counts typed messages that contain a phrase, so nobody has to count by eye."""
     def __init__(self, spec):
         self.spec = spec
         words = [re.escape(w.strip()) for w in spec.split('|') if w.strip()]
@@ -197,6 +221,8 @@ class Reader:
         self.b = collections.defaultdict(new_bucket)
         self.seen = set()
         self.first = None
+        self.copies, self.texts = [], set()
+        self.earlier = set()  # tools with logs from before the period
         self.notes = []
         self.counters = []
         self.typed = None  # a list when --messages is used
@@ -204,7 +230,12 @@ class Reader:
     def inside(self, t):
         return t is not None and self.start <= t < self.end
 
-    def prompt(self, agent, sid, t, text, cwd, project_override=None):
+    def prompt(self, agent, sid, t, text, cwd, project_override=None, copied=False):
+        if copied:  # decide at the end: count it only if the chat it came from isn't here
+            self.copies.append((agent, sid, t, text, cwd))
+            return
+        if t is not None and t < self.start:
+            self.earlier.add(agent)
         if not self.inside(t) or (cwd or '').startswith(TEMP_DIRS):
             return
         project = project_override or proj(cwd)
@@ -215,6 +246,8 @@ class Reader:
         if keys & self.seen:
             return
         self.seen |= keys
+        if agent == 'Codex':
+            self.texts.add(text)
         b = self.b[(t.strftime('%Y-%m'), project)]
         day = t.strftime('%Y-%m-%d')
         b['prompts'] += 1
@@ -223,11 +256,12 @@ class Reader:
         b['hours'][t.hour] += 1
         b['weekdays'][t.weekday()] += 1
         b['agents'][agent] += 1
+        b['agent_first'][agent] = min(day, b['agent_first'].get(agent, day))
         if self.counters and project not in self.skip:
             for c in self.counters:
                 c.add(t, agent, text)
         if self.typed is not None and text and project not in self.skip:
-            self.typed.append((t, agent, project, ' '.join(PASTE_RE.sub(' [pasted text] ', text).split())))
+            self.typed.append((t, agent, project, ' '.join(PASTE_RE.sub(PASTED, text).split()), sid))
         p = phrase(text) if text and not text.startswith('[') else None
         if p:
             b['phrases'][p] += 1
@@ -238,32 +272,74 @@ class Reader:
         if text and not text.startswith('[') and project not in self.skip and (self.first is None or t < self.first[0]):
             self.first = (t, text.strip()[:160], agent)
 
-    def skill(self, t, name, cwd, project_override=None):
+    def once(self, key):
+        """False if this key was already counted. No key means always count."""
+        if key is None:
+            return True
+        if key in self.seen:
+            return False
+        self.seen.add(key)
+        return True
+
+    def skill(self, t, name, cwd, project_override=None, key=None):
+        if not self.once(key):
+            return
         if self.inside(t) and name and not (cwd or '').startswith(TEMP_DIRS):
             self.b[(t.strftime('%Y-%m'), project_override or proj(cwd))]['skills'][name.strip().lstrip('/')] += 1
 
-    def model(self, t, name, cwd, sid, project_override=None):
+    def model(self, t, name, cwd, sid, project_override=None, key=None):
+        if not self.once(key):
+            return
         if self.inside(t) and name and not name.startswith('<') and not (cwd or '').startswith(TEMP_DIRS):
             self.b[(t.strftime('%Y-%m'), project_override or proj(cwd))]['models'][name].add(sid)
 
+    def read_all(self, how, files):
+        """Read log files in a few processes, then count what they found here, in the usual order."""
+        done = {}
+        if sum(os.path.getsize(f) for f in files if os.path.exists(f)) > SMALL:
+            try:
+                with concurrent.futures.ProcessPoolExecutor(min(WORKERS, os.cpu_count() or 1)) as pool:
+                    jobs = {pool.submit(record, how, f, self.start, self.end, TZ): f for f in sorted(files, key=os.path.getsize, reverse=True)}
+                    for j in concurrent.futures.as_completed(jobs):
+                        done[jobs[j]] = j.result()
+            except Exception:  # some sandboxes don't allow extra processes: read the rest here
+                pass
+        read = 0
+        for f in files:
+            events, notes, ok = done.pop(f, None) or record(how, f, self.start, self.end, TZ)
+            read += ok
+            self.notes += [n for n in notes if n not in self.notes]
+            for name, args, kw in events:
+                getattr(self, name)(*args, **kw)
+        return read
+
     # ------------------------------------------------------------ Claude Code
+    def _cc_file(self, f):
+        with open(f, 'rb') as fh:
+            for raw in fh:
+                user = b'"type":"user"' in raw
+                if not user and b'"type":"assistant"' not in raw:
+                    continue
+                line = raw.decode('utf-8', 'replace')
+                if user and ('"type":"user"' in line[:4000] or len(line) < 200000):
+                    self._cc_user(line)
+                elif '"type":"assistant"' in line:
+                    self._cc_asst(line)
+        return True
+
     def claude(self):
         root = os.path.join(CLAUDE_DIR, 'projects')
         files = glob.glob(os.path.join(root, '*', '*.jsonl'))
-        stats = {'files': len(files), 'read': 0}
+        stats, todo = {'files': len(files), 'read': 0}, []
         for f in files:
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    self.earlier.add('Claude Code')
                     continue
-                stats['read'] += 1
-                with open(f, encoding='utf-8', errors='replace') as fh:
-                    for line in fh:
-                        if '"type":"user"' in line[:4000] or ('"type":"user"' in line and len(line) < 200000):
-                            self._cc_user(line)
-                        elif '"type":"assistant"' in line:
-                            self._cc_asst(line)
+                todo.append(f)
             except OSError:
                 continue
+        stats['read'] = self.read_all('_cc_file', todo)
         return stats
 
     def _cc_user(self, line):
@@ -310,66 +386,77 @@ class Reader:
         t = local(d.get('timestamp', ''))
         msg = d.get('message') or {}
         mid = msg.get('id')
-        if mid and ('m', mid) not in self.seen:
-            self.seen.add(('m', mid))
-            self.model(t, msg.get('model'), d.get('cwd'), 'cc:' + str(d.get('sessionId')))
+        if mid:
+            self.model(t, msg.get('model'), d.get('cwd'), 'cc:' + str(d.get('sessionId')), key=('m', mid))
         for x in msg.get('content') or []:
             if isinstance(x, dict) and x.get('type') == 'tool_use' and x.get('name') == 'Skill':
-                key = ('s', x.get('id'))
-                if key not in self.seen:
-                    self.seen.add(key)
-                    self.skill(t, (x.get('input') or {}).get('skill'), d.get('cwd'))
+                self.skill(t, (x.get('input') or {}).get('skill'), d.get('cwd'), key=('s', x.get('id')))
 
     # ------------------------------------------------------------ Codex
     def codex(self):
         files = glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
         arch = glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
-        stats = {'files': len(files) + len(arch), 'read': 0}
+        stats, todo = {'files': len(files) + len(arch), 'read': 0}, []
         for f in files + arch:
             m = re.search(r'rollout-(\d{4})-(\d{2})-(\d{2})', f)
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    self.earlier.add('Codex')
                     continue
                 if m and dt.datetime(*map(int, m.groups())).astimezone() >= self.end + dt.timedelta(days=1):  # names use the time zone of that day
                     continue
-                lines = self._open(f)
-                if lines is None:
-                    continue
-                stats['read'] += 1
-                self._codex_file(lines)
+                todo.append(f)
             except OSError:
                 continue
+        stats['read'] = self.read_all('_cx_file', todo)
+        for c in sorted(self.copies, key=lambda c: c[2]):
+            if c[3] not in self.texts:
+                self.prompt(*c)
         return stats
+
+    def _cx_file(self, f):
+        lines = self._open(f)
+        if lines is None:
+            return False
+        self._codex_file(lines)
+        return True
 
     def _open(self, f):
         if not f.endswith('.zst'):
-            return open(f, encoding='utf-8', errors='replace')
+            return open(f, 'rb')
         try:
             from compression import zstd  # Python 3.14+
-            return zstd.open(f, 'rt', encoding='utf-8', errors='replace')
+            return zstd.open(f, 'rb')
         except ImportError:
             pass
         try:
             out = subprocess.run(['zstd', '-dc', f], capture_output=True, timeout=60).stdout
-            return out.decode('utf-8', 'replace').splitlines()
+            return out.split(b'\n')
         except (OSError, subprocess.SubprocessError):
             if 'zstd' not in ' '.join(self.notes):
                 self.notes.append('Skipped archived Codex sessions: install zstd (brew install zstd) to read them.')
             return None
 
     def _codex_file(self, lines):
-        sid, cwd, model = None, None, None
+        sid, cwd, model, copied = None, None, None, None
         with_close = hasattr(lines, 'close')
         try:
-            for line in lines:
+            for raw in lines:
+                head = raw[:200]
+                if b'"session_meta"' not in head and b'"turn_context"' not in head and not (b'"response_item"' in head and b'"role":"user"' in raw):
+                    continue
+                line = raw.decode('utf-8', 'replace')
                 if '"session_meta"' in line[:200]:
                     try:
-                        p = json.loads(line)['payload']
+                        d = json.loads(line)
+                        p = d['payload']
                     except (ValueError, KeyError):
                         return
                     if p.get('parent_thread_id') or isinstance(p.get('source'), dict) or p.get('source') == 'exec':
                         return  # a subagent, a reviewer, or a script running codex exec: not you
                     sid, cwd = p.get('id'), p.get('cwd')
+                    began = local(d.get('timestamp', '')) if p.get('forked_from_id') else None
+                    copied = began and began + dt.timedelta(seconds=3)  # a fork starts by copying the old chat in at once
                 elif '"turn_context"' in line[:200]:
                     try:
                         d = json.loads(line)
@@ -386,7 +473,10 @@ class Reader:
                     p = d.get('payload') or {}
                     text = ' '.join(x.get('text', '') for x in p.get('content') or [] if isinstance(x, dict)).strip()
                     t = local(d.get('timestamp', ''))
+                    old = bool(copied and t and t <= copied)
                     if text.startswith('<skill>'):
+                        if old:
+                            continue
                         m = re.search(r'<name>([^<]+)</name>', text)
                         self.skill(t, m and m.group(1), cwd)
                         continue
@@ -395,7 +485,7 @@ class Reader:
                         text = m.group(1).strip() if m else '[files]'
                     if not text or text.startswith('<') or text.startswith('# AGENTS.md'):
                         continue
-                    self.prompt('Codex', sid or 'unknown', t, text, cwd)
+                    self.prompt('Codex', sid or 'unknown', t, text, cwd, copied=old)
         finally:
             if with_close:
                 lines.close()
@@ -408,6 +498,7 @@ class Reader:
         for f in files:
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    self.earlier.add('Antigravity')
                     continue
                 stats['read'] += 1
                 # brain/<conv_id>/.system_generated/logs/transcript.jsonl
@@ -437,7 +528,9 @@ class Reader:
                         for k in ('Cwd', 'Path', 'Directory', 'CommandLine'):
                             val = args.get(k)
                             if isinstance(val, str):
-                                cand = infer_project_from_path(val)
+                                if '/skills/' in val or '/.gemini/' in val:
+                                    continue  # reading a skill or its own files, not working in a project
+                                cand = infer_project_from_command(val) if k == 'CommandLine' else infer_project_from_path(val)
                                 if cand and cand not in ('skills', 'antigravity', '.gemini', 'brain'):
                                     project = cand
                                     break
@@ -486,6 +579,7 @@ class Reader:
         for f in chat_files:
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    self.earlier.add('Gemini CLI')
                     continue
                 stats['read'] += 1
                 phash = os.path.basename(os.path.dirname(os.path.dirname(f)))
@@ -517,6 +611,7 @@ class Reader:
                 continue
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
+                    self.earlier.add('Gemini CLI')
                     continue
                 stats['read'] += 1
                 entries = json.load(open(f, encoding='utf-8', errors='replace'))
@@ -535,8 +630,90 @@ class Reader:
         return stats
 
 
+class Recorder(Reader):
+    """Reads one log and lists what it found, so logs can be read side by side and counted in order."""
+    def __init__(self, start, end):
+        super().__init__(start, end)
+        self.events = []
+
+    def prompt(self, *args, **kw):
+        self.events.append(('prompt', args, kw))
+
+    def skill(self, *args, key=None, **kw):
+        if self.once(key):
+            self.events.append(('skill', args, dict(kw, key=key)))
+
+    def model(self, *args, key=None, **kw):
+        if self.once(key):
+            self.events.append(('model', args, dict(kw, key=key)))
+
+
+def record(how, f, start, end, tz):
+    global TZ
+    TZ = tz
+    r = Recorder(start, end)
+    try:
+        ok = getattr(r, how)(f)
+    except OSError:
+        ok = False
+    return r.events, r.notes, bool(ok)
+
+
+# ---------------------------------------------------------------- themes
+def write_chats(path, typed):
+    """The biggest chats plus an even sample of the rest, one per line, for the AI to label by topic."""
+    chats = collections.defaultdict(list)
+    for t, agent, project, text, sid in sorted(typed):
+        chats[(agent, sid)].append((t, project, text))
+    order = sorted(chats.values(), key=lambda c: (-len(c), c[0][0]))
+    total, big, n = len(typed), [], 0
+    while order and len(big) < CHATS_TOP and n < total * CHATS_SHARE:
+        big.append(order.pop(0))
+        n += len(big[-1])
+    if len(order) <= CHATS_SAMPLE:
+        small = order
+    else:
+        small = [order[int((i + .5) * len(order) / CHATS_SAMPLE)] for i in range(CHATS_SAMPLE)]
+    each = (total - n) / (sum(len(c) for c in small) or 1)
+    def said(text):  # links and file paths say little about the topic
+        text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text.replace(PASTED.strip(), ' '))
+        return ' '.join(re.sub(r'https?://\S+|<[^>]*>|(?:[\w.~-]*/){2,}\S*', ' ', text).split())
+    path = os.path.abspath(os.path.expanduser(path))
+    with open(path, 'w', encoding='utf-8') as fh:
+        os.chmod(path, 0o600)
+        for i, c in enumerate(big + small, 1):
+            every = [said(x[2]) or x[2] for x in c]
+            says = [s for s in every if len(s.split()) >= 5] or every
+            says = [says[j * (len(says) - 1) // 3] for j in range(4)] if len(says) > 4 else says
+            fh.write('%d\t%.1f\t%s\t%s\t%s\n' % (
+                i, len(c) * (1 if i <= len(big) else each), c[0][0].strftime('%Y-%m-%d'), c[0][1], ' | '.join(s[:120] for s in says)))
+    return path, len(big) + len(small), len(chats)
+
+
+def theme_shares(chats, labels):
+    """Percent of messages per theme, from --chats and a file with one 'number<TAB>theme' line per chat."""
+    with open(os.path.expanduser(chats), encoding='utf-8') as fh:
+        weight = {x[0]: float(x[1]) for x in (l.split('\t') for l in fh) if len(x) > 1}
+    themes, used = collections.Counter(), set()
+    with open(os.path.expanduser(labels), encoding='utf-8') as fh:
+        for line in fh:
+            n, _, theme = line.strip().partition('\t')
+            if n in weight and n not in used and theme.strip():
+                used.add(n)
+                themes[theme.strip()] += weight[n]
+    total = sum(themes.values()) or 1
+    exact = {k: v / total * 100 for k, v in themes.items()}
+    share = {k: int(v) for k, v in exact.items()}
+    for k in sorted(exact, key=lambda k: share[k] - exact[k])[:100 - sum(share.values()) if exact else 0]:
+        share[k] += 1  # so the shares add up to 100
+    missing = sorted(set(weight) - used, key=int)
+    return {'themes': [{'title': k, 'share': share[k]} for k, _ in themes.most_common()], 'chats_without_a_label': missing}
+
+
 # ---------------------------------------------------------------- saving and merging months
 def proj(cwd):
+    if NO_PROJECT_RE.search(cwd or ''):
+        return NO_PROJECT
     return os.path.basename((cwd or '').rstrip('/')) or '(none)'
 
 
@@ -562,7 +739,7 @@ def freeze(b):
         'weekdays': b['weekdays'], 'agents': dict(b['agents']), 'skills': dict(b['skills']),
         'models': {k: sorted(v) for k, v in b['models'].items()},
         'phrases': {k: v for k, v in b['phrases'].items() if v >= 3},
-        'longest_session': longest,
+        'longest_session': longest, 'agent_first': b['agent_first'],
     }
 
 
@@ -610,13 +787,22 @@ def forget_phrases(month, skip):
 
 
 def write_messages(path, typed):
-    """One line per message, oldest first. Long ones are cut: they are mostly pasted text."""
+    """One line per message, oldest first. Very long ones are cut: they are mostly pasted text."""
     path = os.path.abspath(os.path.expanduser(path))
     with open(path, 'w', encoding='utf-8') as fh:
         os.chmod(path, 0o600)
-        for t, agent, project, text in sorted(typed):
-            fh.write('%s\t%s\t%s\t%s\n' % (t.strftime('%Y-%m-%d %H:%M'), agent, project, text[:600] + (' [cut]' if len(text) > 600 else '')))
+        for t, agent, project, text, _ in sorted(typed):
+            fh.write('%s\t%s\t%s\t%s\n' % (t.strftime('%Y-%m-%d %H:%M'), agent, project, text[:CUT] + (' [cut]' if len(text) > CUT else '')))
     return path
+
+
+def count_from(path, counters):
+    """Count phrases in a file --messages wrote, without reading the logs again."""
+    with open(os.path.expanduser(path), encoding='utf-8') as fh:
+        for line in fh:
+            when, agent, _, text = line.rstrip('\n').split('\t', 3)
+            for c in counters:
+                c.add(dt.datetime.strptime(when, '%Y-%m-%d %H:%M'), agent, text.replace(PASTED.strip(), ' '))
 
 
 def months_between(start, end):
@@ -672,6 +858,23 @@ def add_bucket(tot, name, fb):
     ls = fb.get('longest_session')
     if ls and (not tot['longest'] or ls['prompts'] > tot['longest']['prompts']):
         tot['longest'] = ls
+
+
+def logs_start(months, start, earlier, skip=()):
+    """Tools whose logs begin over a week into the period, with the first day each one was seen."""
+    first = {}
+    for month in months.values():
+        for name, b in month['projects'].items() if month.get('v') == 2 else ():
+            for agent, day in (b.get('agent_first') or {}).items() if name not in skip else ():
+                first[agent] = min(day, first.get(agent, day))
+    before = set(earlier)
+    for f in glob.glob(os.path.join(SNAP_DIR, '????-??.json')):
+        mo = os.path.basename(f)[:7]
+        if mo < start.strftime('%Y-%m'):
+            for b in ((load_snap(mo) or {}).get('projects') or {}).values():
+                before.update(b.get('agents') or {})
+    late = (start.date() + dt.timedelta(days=7)).isoformat()
+    return {a: d for a, d in sorted(first.items(), key=lambda kv: kv[1]) if d > late and a not in before}
 
 
 def streak(days):
@@ -939,10 +1142,24 @@ def main():
     ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out')
     ap.add_argument('--count', action='append', default=[], metavar='WORDS', help='count your messages that contain these words; repeat for more, use | for or')
     ap.add_argument('--messages', metavar='FILE', help='also write your messages to FILE, one per line, leaving out skipped folders')
+    ap.add_argument('--from', dest='saved', metavar='FILE', help='with --count: use a file --messages wrote, instead of reading the logs again')
+    ap.add_argument('--chats', metavar='FILE', help='also write your biggest chats, and a sample of the rest, to FILE to label by topic')
+    ap.add_argument('--themes', nargs=2, metavar=('CHATS', 'LABELS'), help='add up messages per theme from a --chats file and your labels')
     ap.add_argument('--timezone', help='home time zone, such as America/Los_Angeles')
     a = ap.parse_args()
     if a.detect:
         print(json.dumps(detect(), indent=1))
+        return
+    if a.themes:
+        print(json.dumps(theme_shares(*a.themes), indent=1, ensure_ascii=False))
+        return
+    counters = [Counter(c) for c in a.count]
+    count_note = 'Counts leave out messages over %d words because those are mostly pasted text.' % LONG
+    if a.saved:
+        if not counters:
+            sys.exit('--from needs at least one --count')
+        count_from(a.saved, counters)
+        print(json.dumps({'counts': [c.result() for c in counters], 'notes': [count_note]}, indent=1, ensure_ascii=False))
         return
     global TZ
     tz_name = a.timezone or saved_timezone()
@@ -953,8 +1170,8 @@ def main():
     kind, start, end, label = parse_period(a.period, now)
     skip = [x.strip() for x in a.skip_projects.split(',') if x.strip()]
     r = Reader(start, end, skip)
-    r.counters = [Counter(c) for c in a.count]
-    r.typed = [] if a.messages else None
+    r.counters = counters
+    r.typed = [] if a.messages or a.chats else None
     src = {
         'claude_code': r.claude(),
         'codex': r.codex(),
@@ -964,10 +1181,12 @@ def main():
 
     if a.messages:
         r.notes.append('Your messages are in %s. Delete that file when you are done.' % write_messages(a.messages, r.typed))
+    if a.chats:
+        r.notes.append('%s lists %d of your %d chats to label by topic. Delete that file when you are done.' % write_chats(a.chats, r.typed))
     if a.count:
         print(json.dumps({
             'period': label, 'counts': [c.result() for c in r.counters],
-            'notes': r.notes + ['Counts cover logs still on this computer, and leave out messages over %d words because those are mostly pasted text.' % LONG],
+            'notes': r.notes + ['Counts cover logs still on this computer.', count_note],
         }, indent=1, ensure_ascii=False))
         return
 
@@ -1008,7 +1227,7 @@ def main():
             ),
             'days_in_period': span, 'timezone': tz_name,
         },
-        'sources': src, 'months_from': used,
+        'sources': src, 'months_from': used, 'logs_start': logs_start(months, start, r.earlier, skip),
         'totals': {
             'prompts_you_typed': t['prompts'], 'sessions': t['sessions'], 'active_days': len(days),
             'longest_streak_days': streak(days),

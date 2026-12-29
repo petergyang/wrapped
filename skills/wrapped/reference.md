@@ -66,7 +66,7 @@ Time zone: America/Los_Angeles
 
 ## Counting phrases
 
-`--count` finds whole words in any letter case; `|` means or, and you can repeat the flag. Use `messages` on cards. `whole_message` is how often the phrase was the entire message. Messages over 100 words are left out because they are mostly pasted text, and `left_out_long_messages` says how many matched. Read the `examples` before you write a claim: a word can match for the wrong reason.
+`--count` finds whole words in any letter case; `|` means or, and you can repeat the flag. Use `messages` on cards. `whole_message` is how often the phrase was the entire message. Messages over 100 words are left out because they are mostly pasted text, and `left_out_long_messages` says roughly how many matched. Add `--from <file>` to count in the file `--messages` wrote, which takes a second instead of rereading every log. Read the `examples` before you write a claim: a word can match for the wrong reason.
 
 ## From `sessions.py` to cards
 
@@ -75,9 +75,11 @@ Time zone: America/Los_Angeles
 | `totals.prompts_you_typed`, `sessions`, `active_days`, `longest_streak_days` | `numbers.tiles` (pick the 4 strongest) |
 | `totals.by_agent` | Breakdown across Claude Code, Codex, Antigravity, Gemini CLI (optional `flex` list) |
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
+| `logs_start` (tools whose logs begin over a week into the period) | `numbers.footnote` |
+| `--themes` shares | `themes` |
 | `skills` | `skills.top` (first 5) |
 | `repeated_phrases` | Candidates for `quote` and `signature` (confirm the count with `--count`) |
-| `projects` | Candidates for `moves` and `themes` (use plain descriptions for private folders); an early `last` date is a candidate for `unfinished` |
+| `projects` | Candidates for `moves` (use plain descriptions for private folders); an early `last` date is a candidate for `unfinished` |
 | `by_month` (year) or `by_day` (month, roll into weeks) | `flex` chart |
 | `git.commits`, `git.repos`, `git.top_repos`, `git.by_month` (year) or `git.by_week_starting` (month) | `code` |
 | `weekdays_mon_first` | `flex` chart of messages by day of the week |
