@@ -12,14 +12,15 @@ Coding agents also delete old sessions (Claude Code and Gemini CLI clear logs af
 
 ## What /wrapped does
 
-`/wrapped` reads your month or year across your local AI tools and connected apps, then turns it into about 15 full-screen paper cards you tap through, plus an editable 1-page plan:
+`/wrapped` reads your month or year across your local AI tools and connected apps, then turns it into about 15 full-screen paper cards you tap through, ending with a plan:
 
 - **The numbers:** messages, active days, streaks, and peak hours counted deterministically by a local script across Claude Code, Codex, Antigravity, and Gemini CLI.
+- **What you built:** your commits by month and your top projects.
+- **Your work:** your biggest moments and your most-used skills.
 - **About you:** a real quote, your go-to move, and a suggested job title.
-- **Your work and people:** your biggest moments, what you built (commits by month and your top projects), your most-used skills, and the people you worked with most.
+- **Your people:** who you worked with most, and a few thank-yous.
 - **The honest part:** what you didn't finish, and a blind spot you might have missed.
-- **Your plan for next year or next month:** the last four cards start from your goal and what gives you energy, then cover three bets, what to stop, what to hand to AI, and your first 30 days.
-- **Editable Markdown plan:** automatically saved to `~/wrapped/plan-<next>.md` (and viewable/printable inside the page) so next month's `/wrapped` checks real progress against what you planned.
+- **Your plan for next year or next month:** the last four cards start from your goal and what gives you energy, then cover three suggested bets, what to stop, what to hand to AI, and your first 30 days. The next `/wrapped` checks your progress against it.
 
 Every card needs real evidence. If a line would fit anyone, the skill rewrites it or cuts it.
 
@@ -49,10 +50,10 @@ Turn on memory or chat search, open a new chat, and paste:
 
 ```text
 Make my Wrapped using the /wrapped skill at https://github.com/petergyang/wrapped
-1. Welcome me in a few friendly lines, then ask me three things in one message: my big goal for the next year or month, what gives me energy and I love doing, and anything else to connect or leave out. Wait for my answer.
+1. Welcome me in two or three friendly lines, then ask me three things in one message: my goal for the next year or month, what gives me energy and takes energy away, and anything else you should know about. Wait for my answer.
 2. Read my chats, memory, and connected tools (calendar, email, meeting notes, docs).
 3. Build the whole page in one go using skills/wrapped/assets/template.html (change only the JSON data block). Don't stop to show me a text draft first.
-4. Show me the page, then tell me what to check before I share it.
+4. Show me the page.
 ```
 
 ## How to use /wrapped
@@ -72,21 +73,21 @@ With no period, it does your year in December and January, and your month the re
 
 On your first run, it says hello, tells you which chats and apps it will read, and asks three questions:
 
-1. What's your big goal for next year?
-2. What gives you energy, and what do you love doing?
-3. Anything else to connect, or leave out?
+1. What's your goal for next year?
+2. What gives you energy and takes energy away?
+3. Anything else I should know about?
 
-Then it builds the whole page and opens it, usually in about 10 minutes. Ask for any change you want after you've seen it. Your plan is also saved to `~/wrapped/plan-<next>.md`, so you can edit it directly or with [`/human-review`](https://github.com/petergyang/human-review).
+Then it takes a few minutes to build the whole page and open it. Ask for any change you want after you've seen it.
 
-By default it sticks to work and skips folders that look personal. Run `/wrapped settings` to change that.
+It reads all your project folders. To leave something out, say so in question 3 or run `/wrapped settings`.
 
 ![Cards from a real December Wrapped: the numbers, a suggested job title, and something you might not have noticed](assets/wrapped-cards.png)
 
-When it's done, `/wrapped` points out anything to check before you share, like people's names or money. **Share this card** turns any card into a 1080x1350 image, and warns you if a card is marked private.
+**Share this card** turns any card into a 1080x1350 image, and warns you if a card is marked private.
 
 ## Privacy
 
-Wrapped has no server, account, or tracking. The scripts run on your computer, and your page and plan are saved there. Only you can see them unless you share a card.
+Wrapped has no server, account, or tracking. The scripts run on your computer, and your page is saved there. Only you can see it unless you share it.
 
 The AI you run it with, such as Claude or Codex, does process what it reads, like in any other chat. Its privacy terms apply. The page also loads its fonts from Google Fonts.
 
@@ -99,7 +100,7 @@ The AI you run it with, such as Claude or Codex, does process what it reads, lik
 - [`eval.md`](skills/wrapped/eval.md) contains the pass/fail checks run before showing your page.
 - [`template.html`](skills/wrapped/assets/template.html) is the visual page, the plan view, and the recipe for web chats.
 - [`sessions.py`](skills/wrapped/scripts/sessions.py) detects installed AI tools and memory files, counts messages and phrases, and saves monthly summaries.
-- [`build.py`](skills/wrapped/scripts/build.py) validates your data, builds the HTML page, and exports `~/wrapped/plan-<next>.md`.
+- [`build.py`](skills/wrapped/scripts/build.py) validates your data and builds the page.
 - [`.codex-plugin/plugin.json`](.codex-plugin/plugin.json) and [`build_plugin.py`](scripts/build_plugin.py) package the ChatGPT/Codex plugin.
 
 ## Want more great AI skills?

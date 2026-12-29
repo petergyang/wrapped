@@ -21,7 +21,7 @@ you typed 3+ times. Never full prompts.
   sessions.py --period 2026            one year (year to date if it is this year)
   sessions.py --period 2026 --git      also count your git commits in the repos you worked in
   sessions.py --period 2026 --skip-projects family,taxes
-                                       leave personal folders out (work-only mode)
+                                       leave these folders out
   sessions.py --period 2026 --timezone America/Los_Angeles
                                        count days and hours in this time zone. Without the flag it uses
                                        "Time zone:" in ~/.config/wrapped/config.md, then this computer's.
@@ -39,7 +39,6 @@ GEMINI_DIR = os.environ.get('GEMINI_HOME') or os.path.join(HOME, '.gemini')
 ANTIGRAVITY_DIR = os.environ.get('ANTIGRAVITY_HOME') or os.path.join(GEMINI_DIR, 'antigravity')
 STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config'), 'wrapped')
 SNAP_DIR = os.path.join(STATE, 'history', 'sessions')
-OUT_DIR = os.path.expanduser('~/wrapped')
 TZ = None  # home time zone, set in main(). None means this computer's time zone.
 
 BUILTIN_CMDS = {
@@ -57,6 +56,8 @@ USER_REQ_RE = re.compile(r'<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>', re.S)
 LONG = 100  # words. Longer messages are mostly pasted text, so --count reports them separately.
 PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
+AUTOMATED = ('Automation: ', 'Background (from the session that started this one)')  # scheduled runs and briefs written by an AI
+CODEX_PREAMBLE = ('# Files mentioned by the user', '# Files pasted by the user', '# In app browser')
 
 
 def local(ts):
@@ -207,10 +208,13 @@ class Reader:
         if not self.inside(t) or (cwd or '').startswith(TEMP_DIRS):
             return
         project = project_override or proj(cwd)
-        key = (agent, sid, t.isoformat())
-        if key in self.seen:
+        if (text or '').startswith(AUTOMATED):
             return
-        self.seen.add(key)
+        # one message per moment in a session, and once only when a forked session repeats the original's messages
+        keys = {(agent, sid, t.isoformat()), (agent, t.isoformat(), text)}
+        if keys & self.seen:
+            return
+        self.seen |= keys
         b = self.b[(t.strftime('%Y-%m'), project)]
         day = t.strftime('%Y-%m-%d')
         b['prompts'] += 1
@@ -386,8 +390,8 @@ class Reader:
                         m = re.search(r'<name>([^<]+)</name>', text)
                         self.skill(t, m and m.group(1), cwd)
                         continue
-                    if text.startswith('# Files mentioned by the user'):
-                        m = re.search(r'## My request for Codex:\s*(.*)', text, re.S)
+                    if text.startswith(CODEX_PREAMBLE):
+                        m = re.search(r'^## My request(?: for Codex)?:\s*(.*)', text, re.S | re.M)
                         text = m.group(1).strip() if m else '[files]'
                     if not text or text.startswith('<') or text.startswith('# AGENTS.md'):
                         continue
@@ -822,10 +826,8 @@ def detect():
         'codex': None,
         'antigravity': None,
         'gemini_cli': None,
-        'other_apps': {},
         'saved_months': [],
         'saved_plans': [],
-        'recent_projects': [],
         'config': os.path.exists(os.path.join(STATE, 'config.md')),
         'computer_timezone': computer_timezone(),
         'saved_timezone': saved_timezone(),
@@ -914,44 +916,17 @@ def detect():
             info['instruction_file'] = short_path(gem_inst)
         out['gemini_cli'] = info
 
-    # Desktop / IDE apps (informational for onboarding)
-    app_checks = {
-        'chatgpt_desktop': [
-            '/Applications/ChatGPT.app',
-            os.path.join(HOME, 'Library', 'Application Support', 'com.openai.chat'),
-        ],
-        'claude_desktop': [
-            '/Applications/Claude.app',
-            os.path.join(HOME, 'Library', 'Application Support', 'Claude'),
-        ],
-        'cursor': [
-            os.path.join(HOME, '.cursor'),
-            os.path.join(HOME, 'Library', 'Application Support', 'Cursor'),
-        ],
-    }
-    for name, paths in app_checks.items():
-        if any(os.path.exists(p) for p in paths):
-            out['other_apps'][name] = True
-
     # Saved monthly summaries & prior plans
     if os.path.isdir(SNAP_DIR):
         out['saved_months'] = sorted(f[:-5] for f in os.listdir(SNAP_DIR) if f.endswith('.json'))
-    if os.path.isdir(OUT_DIR):
-        out['saved_plans'] = sorted(short_path(p) for p in glob.glob(os.path.join(OUT_DIR, 'plan-*.md')))
-
-    # Quick sample of recent project folder names (helps onboarding spot personal folders like "family")
-    proj_seen = {}
-    for d in glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*')):
-        base = os.path.basename(d)
-        m = re.search(r'-(?:Projects|projects|Code|code|repos|workspace)-(.+)$', base)
-        if m:
-            name = m.group(1)
-            if len(name) <= 36 and 'scratchpad' not in name.lower() and not re.search(r'[0-9a-f]{8}-[0-9a-f]{4}', name):
-                try:
-                    proj_seen[name] = max(proj_seen.get(name, 0), os.path.getmtime(d))
-                except OSError:
-                    proj_seen.setdefault(name, 0)
-    out['recent_projects'] = [k for k, _ in sorted(proj_seen.items(), key=lambda kv: -kv[1])][:20]
+    for f in sorted(glob.glob(os.path.join(STATE, 'history', '*.json'))):
+        try:
+            with open(f, encoding='utf-8') as fh:
+                plan = json.load(fh).get('plan') or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if plan:
+            out['saved_plans'].append({'for': plan.get('nextLabel'), 'file': short_path(f)})
     return out
 
 
@@ -961,7 +936,7 @@ def main():
     ap.add_argument('--detect', action='store_true', help='list AI tools, logs, memories and plans on this computer')
     ap.add_argument('--git', action='store_true', help='count your git commits too')
     ap.add_argument('--no-save', action='store_true', help="don't save month summaries")
-    ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out (e.g. personal folders in work-only mode)')
+    ap.add_argument('--skip-projects', default='', help='comma-separated project folder names to leave out')
     ap.add_argument('--count', action='append', default=[], metavar='WORDS', help='count your messages that contain these words; repeat for more, use | for or')
     ap.add_argument('--messages', metavar='FILE', help='also write your messages to FILE, one per line, leaving out skipped folders')
     ap.add_argument('--timezone', help='home time zone, such as America/Los_Angeles')
@@ -1046,7 +1021,6 @@ def main():
         'by_month': {m: combine({m: months[m]}, skip)['prompts'] for m in sorted(months)} if kind == 'year' else None,
         'by_day': dict(sorted(days.items())) if kind == 'month' else None,
         'skills': [{'name': k, 'uses': v} for k, v in t['skills'].most_common(TOP['skills'])],
-        'skills_used': sorted(t['skills']),
         'projects': [{
             'name': k, 'prompts': v, 'days': t['project_days'][k],
             'first': min(t['project_dates'][k], default=None), 'last': max(t['project_dates'][k], default=None),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check a Wrapped data file, build the visual HTML page, and export the editable Markdown plan.
+"""Check a Wrapped data file and build the page.
 
-  build.py data.json            check, save to history, write ~/wrapped/wrapped-<period>.html + plan-<next>.md
+  build.py data.json            check, save to history, write ~/wrapped/wrapped-<period>.html
   build.py data.json --open     same, then open the page
   build.py data.json --check    only check it
   build.py --sample --open      build the example page (Sam)
@@ -35,16 +35,6 @@ def slug(d):
         except (KeyError, ValueError):
             pass
     return str(d.get('year') or d.get('label') or 'wrapped')
-
-
-def next_slug(d):
-    s = slug(d)
-    if re.fullmatch(r'\d{4}', s):
-        return str(int(s) + 1)
-    if re.fullmatch(r'\d{4}-\d{2}', s):
-        y, m = map(int, s.split('-'))
-        return '%04d-%02d' % (y + (m == 12), m % 12 + 1)
-    return s + '-next'
 
 
 def strings(v, path=''):
@@ -135,8 +125,8 @@ def check(d):
                 err.append('plan.start.steps[%d] needs "when" and "task"' % i)
         if len(pl.get('bets') or []) > 3:
             warn.append('plan.bets has %d items; only the first 3 show' % len(pl['bets']))
-        if len(pl.get('stop') or []) > 4:
-            warn.append('plan.stop has %d items; only the first 4 show' % len(pl['stop']))
+        if len(pl.get('stop') or []) > 3:
+            warn.append('plan.stop has %d items; only the first 3 show' % len(pl['stop']))
         if len(pl.get('habits') or []) > 3:
             warn.append('plan.habits has %d items; only the first 3 show' % len(pl['habits']))
         for i, b in enumerate(pl.get('bets') or []):
@@ -151,71 +141,6 @@ def check(d):
     if not pl:
         warn.append('no plan: the page will only look back')
     return err, warn
-
-
-def render_plan_md(d):
-    pl = d.get('plan') or {}
-    en = d.get('energy') or {}
-    au = d.get('automate') or []
-    goal, start = pl.get('goal') or {}, pl.get('start') or {}
-    if not (pl or en or au):
-        return None
-    name = d.get('name') or 'Your'
-    prefix = "%s's " % name if name and name != 'You' else ''
-    next_label = pl.get('nextLabel') or next_slug(d)
-    lines = [
-        '# %s%s Plan' % (prefix, next_label),
-        '',
-        '> Built from your %s Wrapped (%s). Edit it however you like. Future `/wrapped` runs read this file to check progress.' % (
-            d.get('label') or '', d.get('period') or ''
-        ),
-    ]
-    if goal.get('text'):
-        lines += ['', '**Goal%s:** %s' % (' (my guess)' if goal.get('source') == 'guess' else '', goal['text'])]
-    if pl.get('loves'):
-        lines += ['', '**What I love doing:** %s' % pl['loves']]
-    if pl.get('theme'):
-        lines += ['', '**Theme:** %s' % pl['theme']]
-    if pl.get('line'):
-        lines += ['', pl['line']]
-    if pl.get('bets'):
-        lines += ['', '## Big Bets', '']
-        for b in pl['bets']:
-            row = '- [ ] **%s**' % b['title']
-            if b.get('milestone'):
-                row += ': %s' % b['milestone']
-            lines.append(row)
-            if b.get('why'):
-                lines.append('  - *Why:* %s' % b['why'])
-    if pl.get('stop'):
-        lines += ['', '## Stopping / Not Doing', '']
-        for s in pl['stop']:
-            lines.append('- %s' % s)
-    if start.get('steps'):
-        lines += ['', '## %s' % (start.get('label') or ('First week' if d.get('kind') == 'month' else 'First 30 days')), '']
-        for x in start['steps']:
-            lines.append('- [ ] **%s:** %s' % (x['when'], x['task']))
-    if pl.get('habits'):
-        lines += ['', '## Habits', '']
-        for h in pl['habits']:
-            lines.append('- %s' % h)
-    if en.get('gave') or en.get('drained'):
-        lines += ['', '## Energy Audit', '']
-        if en.get('gave'):
-            lines.append('**Gave energy (keep & double down):**')
-            for x in en['gave']:
-                lines.append('- %s' % x)
-            lines.append('')
-        if en.get('drained'):
-            lines.append('**Drained energy (cut or automate):**')
-            for x in en['drained']:
-                lines.append('- %s' % x)
-    if au:
-        lines += ['', '## Hand to AI Next', '']
-        for a in au:
-            lines.append('- [ ] **%s:** %s *(evidence: %s)*' % (a.get('task', ''), a.get('how', ''), a.get('evidence', '')))
-    lines.append('')
-    return '\n'.join(lines)
 
 
 def build(d, out):
@@ -241,7 +166,6 @@ def main():
     ap.add_argument('--check', action='store_true', help='only check the data')
     ap.add_argument('--sample', action='store_true', help='build the example page')
     ap.add_argument('--no-save', action='store_true', help="don't save the data to history")
-    ap.add_argument('--no-plan', action='store_true', help="don't write the Markdown plan file")
     a = ap.parse_args()
     if a.sample:
         d = template_data()
@@ -271,14 +195,6 @@ def main():
         print('saved', hist)
     build(d, out)
     print('built', out)
-    if not a.sample and not a.no_plan:
-        plan_md = render_plan_md(d)
-        if plan_md:
-            out_dir = os.path.dirname(os.path.abspath(out))
-            plan_path = os.path.join(out_dir, 'plan-%s.md' % next_slug(d))
-            with open(plan_path, 'w', encoding='utf-8') as fh:
-                fh.write(plan_md)
-            print('plan', plan_path)
     if a.open:
         if sys.platform == 'darwin':
             subprocess.run(['open', out])

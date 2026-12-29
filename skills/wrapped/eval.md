@@ -8,7 +8,8 @@ Answer each check with pass or fail before showing the page. Fix any failure in 
 2. Does every card cite a real count or two to three concrete examples?
 3. Is `quote.text` something the user actually typed or said, under 20 words?
 4. Are fields with no evidence left null or empty so their cards disappear?
-5. Do month-to-date or year-to-date lines say "so far" where a reader could mistake them for a full period?
+5. Is every number current, or dated on the card when it couldn't be refreshed?
+6. Do month-to-date or year-to-date lines say "so far" where a reader could mistake them for a full period?
 
 ## Writing
 
@@ -30,14 +31,14 @@ Answer each check with pass or fail before showing the page. Fix any failure in 
 ## Privacy
 
 1. Are emails, phone numbers, secret keys, precise locations, and private confidences completely absent?
-2. In `work only` mode, are personal topics (family, health, personal money, job search) left out of every card and people limited to work contacts?
-3. In `work and personal` mode, is `"private": true` set on every card containing personal details so the Share dialog warns before posting?
-4. Are private project or client names replaced with plain descriptions unless public or explicitly approved?
+2. Are health and other people's private lives off every card, unless the user raised them in their answers?
+3. Is `"private": true` set on every card with personal details, money, clients, or private plans?
+4. In `work only` scope, are personal topics off every card and people limited to work contacts?
+5. Are private project or client names replaced with plain descriptions unless public or explicitly approved?
 
 ## Build
 
 1. Did `build.py` exit cleanly with zero errors, and is every warning intentional?
 2. Were `template.html`'s code and styling left untouched?
-3. Was `~/wrapped/plan-<next>.md` written cleanly alongside `~/wrapped/wrapped-<period>.html`?
-4. Did you look at every card in the built page, and does any text run off a card or repeat?
-5. Does your final message list what to check before sharing, without repeating the cards?
+3. Did you look at every card in the built page, and does any text run off a card or repeat?
+4. Is your final message only the page link, how to change or share it, and one question if it applies?

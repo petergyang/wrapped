@@ -3,12 +3,12 @@
 ## Commands
 
 ```sh
-python3 scripts/sessions.py --detect            # local AI tools, logs, memory files, saved months, prior plans
+python3 scripts/sessions.py --detect            # local AI tools, logs, memory files, saved months, saved plans
 python3 scripts/sessions.py --period 2026-12    # one month (month to date if current month)
 python3 scripts/sessions.py --period 2026 --git # one year (year to date if current year) + git commits
 python3 scripts/sessions.py --period 2026 --count "too long|shorter"  # count messages that contain these words
 python3 scripts/sessions.py --period 2026 --messages msgs.txt  # also write their messages to a file to read and search
-python3 scripts/build.py data.json --open       # check, save history, build HTML + Markdown plan, open
+python3 scripts/build.py data.json --open       # check, save history, build the page, open
 python3 scripts/build.py data.json --check      # validate JSON only
 python3 scripts/build.py --sample --open        # build and open the Sam example page
 ```
@@ -24,17 +24,14 @@ Both scripts require Python 3.9+ and zero third-party packages. Archived Codex s
 | Antigravity | `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
 | Gemini CLI | `~/.gemini/tmp/*/chats/*.json`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
 
-Desktop apps without plain-text local logs (ChatGPT Desktop, Claude Desktop, Cursor) are noted by `--detect` so the welcome can offer to read an export.
-
 ## Files
 
 | Path | What it holds |
 |---|---|
 | `~/.config/wrapped/config.md` | Saved settings |
 | `~/.config/wrapped/history/sessions/<YYYY-MM>.json` | Monthly AI session counts, saved by every `sessions.py` run |
-| `~/.config/wrapped/history/<YYYY-MM or YYYY>.json` | Full Wrapped data behind each run, saved by `build.py` |
-| `~/wrapped/wrapped-<YYYY-MM or YYYY>.html` | Private visual Wrapped + Plan pages |
-| `~/wrapped/plan-<YYYY or YYYY-MM>.md` | Editable Markdown plan for the next year or month |
+| `~/.config/wrapped/history/<YYYY-MM or YYYY>.json` | Full Wrapped data behind each run, including its plan, saved by `build.py` |
+| `~/wrapped/wrapped-<YYYY-MM or YYYY>.html` | Private Wrapped pages, each ending with its plan |
 
 Saved session months hold counts, project folder names, skill names, model names, and short phrases (2 to 6 words) typed 3+ times. Skipped folders keep counts only, never phrases.
 
@@ -44,8 +41,8 @@ Saved session months hold counts, project folder names, skill names, model names
 # Wrapped settings
 
 Name: Sam
-Scope: work only
-Skip folders: family
+Scope: work and personal
+Skip folders: none
 People: first names
 Time zone: America/Los_Angeles
 
@@ -61,11 +58,11 @@ Time zone: America/Los_Angeles
 - [x] Meeting notes (Granola)
 - [x] Email I sent (Gmail)
 - [ ] Slack (not connected)
-- [ ] Mercury (connected, off: not work)
+- [ ] Mercury (connected, off: banking)
 - [x] Custom: ~/Documents/weekly-notes (my Friday notes)
 ```
 
-`Scope` is `work only` or `work and personal`. `Skip folders` maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so later runs leave them out.
+`Scope` is `work and personal` (default) or `work only`. `Skip folders` lists only folders the user asked to leave out, and maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so later runs leave them out.
 
 ## Counting phrases
 
@@ -78,7 +75,7 @@ Time zone: America/Los_Angeles
 | `totals.prompts_you_typed`, `sessions`, `active_days`, `longest_streak_days` | `numbers.tiles` (pick the 4 strongest) |
 | `totals.by_agent` | Breakdown across Claude Code, Codex, Antigravity, Gemini CLI (optional `flex` list) |
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
-| `skills` | `skills.top` (first 5); unused installed skills go in `skills.idle` and `skills.idleExamples` |
+| `skills` | `skills.top` (first 5) |
 | `repeated_phrases` | Candidates for `quote` and `signature` (confirm the count with `--count`) |
 | `projects` | Candidates for `moves` and `themes` (use plain descriptions for private folders); an early `last` date is a candidate for `unfinished` |
 | `by_month` (year) or `by_day` (month, roll into weeks) | `flex` chart |
@@ -93,11 +90,11 @@ Time zone: America/Los_Angeles
 A cover plus at most 15 cards. `flex` shows only when `skills` is empty. The page ends with four plan cards:
 
 1. **Goal:** `plan.goal`, `plan.loves`, `energy.gave`, `energy.drained`
-2. **Three bets:** `plan.theme`, `plan.line`, `plan.bets`
+2. **Three suggested bets:** `plan.theme`, `plan.line`, `plan.bets`
 3. **What to stop, and what to hand to AI:** `plan.stop`, `automate`
 4. **First 30 days** (or first week, for a month): `plan.start.steps`, `plan.habits`
 
-`build.py` also writes the plan to `~/wrapped/plan-<next>.md`, and `sessions.py --detect` finds it on the next run.
+`build.py` saves the plan with the rest of the page's data, and `sessions.py --detect` lists it under `saved_plans` on the next run.
 
 ## What month and year change on the page
 

@@ -150,7 +150,7 @@ body.flat #gl{display:none}
 .groups li{padding-left:18px;position:relative}
 .groups li::before{content:'';position:absolute;left:0;top:.5em;width:8px;height:8px;background:var(--c)}
 .groups .g1{color:var(--mute)}
-.groups .stopping li::before{background:none;border:2px solid var(--ink)}
+.groups .stopping li::before{content:'✕';background:none;width:auto;height:auto;top:0;font:700 13px/21px var(--sans);color:var(--ink)}
 .groups .g1 li::before{background:none;border:2px solid currentColor}
 
 /* what you didn't finish */
@@ -320,10 +320,10 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   <h3 id="planT">Your Plan</h3>
   <div class="plan-doc" id="planBody"></div>
   <div class="acts">
-    <button type="button" id="planCopy">Copy Markdown</button>
+    <button type="button" id="planCopy">Copy plan</button>
     <button type="button" class="lite" id="planPrint">Print / Save PDF</button>
   </div>
-  <p class="hint" id="planNote" aria-live="polite">Saved as an editable Markdown plan so next month's Wrapped can track your progress.</p>
+  <p class="hint" id="planNote" aria-live="polite"></p>
 </div>
 <div class="modal" id="how" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
   <button type="button" class="x" id="howX" aria-label="Close">&times;</button>
@@ -332,7 +332,7 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   <ol class="in-steps">
     <li><i>1</i><div><b>Copy the prompt.</b> It works in ChatGPT, Claude, Gemini, Antigravity, Codex or Claude Code.</div></li>
     <li><i>2</i><div><b>Paste it into a new chat.</b> Turn on memory or chat search if you're in a web chat, or install the local skill for automatic log counting.</div></li>
-    <li><i>3</i><div><b>Answer three quick questions.</b> Your AI asks about your goal and what you love doing, then builds the page. Change anything you like afterwards.</div></li>
+    <li><i>3</i><div><b>Answer three quick questions.</b> Your AI asks about your goal and what gives you energy, then builds the page. Change anything you like afterwards.</div></li>
   </ol>
   <p class="hint" style="text-align:left">Use Claude Code, Codex, Antigravity or Gemini CLI? Install the free local <b>/wrapped</b> skill: github.com/petergyang/wrapped</p>
   <div class="acts">
@@ -349,14 +349,14 @@ everything below about the bar, the fields and privacy still applies.
 0. WELCOME AND PERIOD. If the person named a period, use it. Otherwise don't ask: use the year in
    December, last year in January, the month that just ended in the first week of any other month,
    and this month so far the rest of the time.
-   In a web chat, welcome them in a few warm, plain lines: what you'll read (name their real apps),
-   that you'll build a page about their period plus a plan for the next one, that Wrapped can do a
-   year or a month in review, and that only they can see the page unless they share it. Never say
-   that nothing is sent to a server: you process what you read, like in any chat.
+   In a web chat, welcome them in two or three short, warm lines. Privacy comes first: only they can
+   see the page unless they share it. Then say what you'll read (name their real apps), that it
+   becomes a page plus a plan for the next period, and that Wrapped can do a year or a month. Never
+   say that nothing is sent to a server: you process what you read, like in any chat.
    Then ask these in one message and wait:
-   1. What's your big goal for <next period>?
-   2. What gives you energy, and what do you love doing?
-   3. Anything else to connect, or leave out?
+   1. What's your goal for <the period you're planning>?
+   2. What gives you energy and takes energy away?
+   3. Anything else I should know about? You can voice dictate if that's easier.
    Set kind ("month" or "year"), label ("December 2026" or "2026"), year, toDate (true while the
    period is still going) and period (the dates you have evidence for, like "Dec 1 to 26"). If that is much less
    than the period, say so in the tagline or peakNote ("since Nov 20").
@@ -378,9 +378,11 @@ sentence states a fact, a number or an example.
       script, never by eye.
    c. Connectors, if connected: calendar, meeting notes, email (what they sent), Slack, task
       trackers, docs. Read-only; never send, post or change anything.
-   d. Any previous plan file (e.g. ~/wrapped/plan-<period>.md) to grade against real outcomes.
+   d. The plan from an earlier Wrapped, to grade against real outcomes.
    e. Put the sources you actually used in "sources" (e.g. ["Claude Code", "Antigravity", "Granola"]).
-   If a source is off or empty, say so in one line and work with what you have.
+   If a source is off or empty, work with what you have. When sources disagree or a number looks old,
+   check the original or a newer source. Date what you can't refresh ("as of Dec 4"), and leave out
+   what you can't confirm.
 
 2. DON'T STOP TO SHOW A DRAFT. Once they answer, build the whole page in one go. They react to the
    page, not to a text summary. If they skipped the goal, infer one from the evidence and set
@@ -411,9 +413,9 @@ sentence states a fact, a number or an example.
    - EXTRA: one card, either skills or flex. Fill skills if they run skills; flex shows only without it.
    - partner: {name, line}: the person they worked with most, backed by a count of meetings, emails or
      threads in line. A name that only comes up in AI chats is not enough: use awards instead.
-   - awards: up to 2 (3 with no partner) {name, award}: other people from the period, each with a
+   - awards: up to 3 {name, award}: other people from the period, each with a
      warm, specific thank-you. They share the partner's card.
-   - skills: {top: up to 5 {name, uses}, idle, idleExamples, line} or null.
+   - skills: {top: up to 5 {name, uses}, line} or null. line says what they used the top one for.
    - flex: a list with one card: the most telling thing left in their tools and connectors. One of:
        {kind:"chart", lead, title, line, source, total, icon, series:[{label, value}]}  up to 12 bars
        {kind:"list",  lead, title, line, source, icon, items:[{label, value}]}         up to 5 rows
@@ -433,38 +435,40 @@ sentence states a fact, a number or an example.
    - plan: {nextLabel, goal, loves, theme, line, bets, stop, start, habits, private}, where
      nextLabel is "2027" or "January 2027".
        goal: {text, source}. source is "you" when they told you, "guess" when you inferred it.
-       loves: what they said they love doing, in their words. Leave out if they didn't say.
+       loves: what they said gives them energy, in their words. Leave out if they didn't say.
        theme and line: a short plain phrase, and one sentence on how the bets reach the goal.
        bets: 3 {title, milestone, why}. Each moves the goal, leans on what gives them energy, and
          has a concrete first milestone with a date.
-       stop: up to 4 strings: specific things to drop so the bets fit. Start with what's in unfinished:
-         each one gets a bet, a date or a place here.
+       stop: up to 3 strings: specific things to drop so the bets fit, each written as "What to stop.
+         One short reason." The first sentence shows in bold. Start with what's in unfinished: each one
+         gets a bet, a date or a place here.
        start: {label, steps: up to 4 {when, task, line}}: the first 30 days for a year ("By Jan 12"),
          the first week for a month ("Monday"). Small enough to actually do. label is optional.
        habits: up to 3 short habits to keep up, each saying how often.
-   - energy: {gave: up to 4 strings, drained: up to 4 strings, private}. You infer "drained", so
-     back each one with evidence. Lead "gave" with what they
-     told you, then add what the evidence shows. If the two disagree, say so plainly.
-   - automate: up to 3 {task, how, evidence}: repeated work the AI should take over next.
+   - energy: {gave: up to 4 strings, drained: up to 4 strings, private}. Lead
+     both with what they told you, then add what the evidence shows, and back anything you inferred.
+     If the two disagree, say so plainly.
+   - automate: up to 3 {task, how, evidence}: repeated work the AI should take over next. Keep how to
+     one short sentence. It shows on the card; evidence shows only when how is empty.
 
 4. PEOPLE AND PRIVACY.
    - Always omit emails, phone numbers, secret keys, precise addresses, and anything someone said
      in confidence.
-   - In "work only" scope (default): include only work contacts and work topics. Leave out family,
+   - In "work only" scope: include only work contacts and work topics. Leave out family,
      health, personal money, legal matters, and job searches. When a work chat mentions family, keep
      the work fact and drop the name and relationship ("one tester", not "your sister").
-   - In "work and personal" scope: personal goals, health, family, and money are allowed in the
-     private review and plan, and cards containing personal details must set "private": true so
-     the Share button warns before posting.
+   - In "work and personal" scope (default): count everything, and let personal projects and goals
+     on the cards. Health and other people's private lives go on a card only if the person raised
+     them in their answers. Otherwise count those messages under a plain theme such as "Family".
+   - Set "private": true on cards with personal details, money, clients or private plans, so the
+     Share button warns before posting.
    - Use first names (or first name + last initial) when people names are on; omit names when off.
    - Replace private client or unreleased project names with plain descriptions unless approved.
 
 5. BUILD. Copy this page exactly and change only the JSON inside wrap-data. That copy is the
    person's own page; publish or share it only if they say so. Do not redesign or edit the code.
 
-6. HAND OVER. Show the page first. Then, in a few lines: what to check before sharing (names used,
-   anything about money, clients or private plans), and that they can ask you to change anything.
-   Don't repeat the cards in the chat.
+6. HAND OVER. Show the page, then say in one line that they can ask you to change anything.
 </script>
 
 <script type="application/json" id="wrap-data">
@@ -691,12 +695,7 @@ sentence states a fact, a number or an example.
     "uses": 12
    }
   ],
-  "idle": 5,
-  "idleExamples": [
-   "budget-review",
-   "trip-planner"
-  ],
-  "line": ""
+  "line": "You ran it 44 times in 52 weeks, mostly on Mondays."
  },
  "partner": {
   "name": "Maya",
@@ -710,6 +709,10 @@ sentence states a fact, a number or an example.
   {
    "name": "Priya",
    "award": "Asked the question that changed the offsite agenda"
+  },
+  {
+   "name": "Jonah",
+   "award": "Read every Friday update and replied to most of them"
   }
  ],
  "unnoticed": {
@@ -737,17 +740,17 @@ sentence states a fact, a number or an example.
   {
    "task": "Your weekly plan, every Sunday",
    "evidence": "You asked for it 44 times, almost always on Sunday evening.",
-   "how": "A scheduled task that drafts it from your calendar and last week's notes."
+   "how": "A scheduled task drafts it from your calendar."
   },
   {
    "task": "Meeting recaps",
    "evidence": "You pasted notes from 38 calls and asked for the same three things.",
-   "how": "Connect your meeting notes and ask for owners, dates and the decision after each call."
+   "how": "It pulls owners, dates and the decision after each call."
   },
   {
    "task": "The Friday update",
    "evidence": "You wrote 41 of them and cut each one by about half.",
-   "how": "Your new agent already drafts it. Give it your “shorter” rule as an instruction."
+   "how": "Give your new agent your “shorter” rule."
   }
  ],
  "unfinished": {
@@ -814,9 +817,9 @@ sentence states a fact, a number or an example.
    }
   ],
   "stop": [
-   "Manually formatting meeting recaps after calls",
-   "Accepting Tuesday meetings without a written agenda",
-   "Starting new side projects before the current one hits 500 users"
+   "Formatting meeting recaps by hand. You did it after 38 calls.",
+   "Tuesday meetings with no agenda. Tuesday is your heaviest day.",
+   "Starting new side projects. The budgeting app needs 500 users first."
   ],
   "habits": [
    "No-meeting Thursday mornings for deep building",
@@ -856,7 +859,7 @@ sentence states a fact, a number or an example.
 <script>
 {
   const REPO_URL = 'https://github.com/petergyang/wrapped';
-  const PROMPT = 'Make my Wrapped using the /wrapped skill from ' + REPO_URL + '\n1. Welcome me in a few friendly lines, then ask me three things in one message: my big goal for the next year or month, what gives me energy and I love doing, and anything else to connect or leave out. Wait for my answer.\n2. Read my chats, memory and connected tools (calendar, email, meeting notes, docs).\n3. Build the whole page in one go by filling the template data block from ' + REPO_URL + ' (skills/wrapped/assets/template.html) without changing its design. Do not stop to show me a text draft first.\n4. Show me the page, then tell me what to check before I share it.';
+  const PROMPT = 'Make my Wrapped using the /wrapped skill from ' + REPO_URL + '\n1. Welcome me in two or three friendly lines, then ask me three things in one message: my goal for the next year or month, what gives me energy and takes energy away, and anything else you should know about. Wait for my answer.\n2. Read my chats, memory and connected tools (calendar, email, meeting notes, docs).\n3. Build the whole page in one go by filling the template data block from ' + REPO_URL + ' (skills/wrapped/assets/template.html) without changing its design. Do not stop to show me a text draft first.\n4. Show me the page.';
   const D = JSON.parse(document.getElementById('wrap-data').textContent);
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -931,7 +934,7 @@ sentence states a fact, a number or an example.
   const SCATTER = [['quote', 9, 16, 96, -8], ['trophy', 86, 14, 88, 7], ['cal', 13, 46, 78, 6], ['medal', 84, 45, 80, -5], ['bolt', 10, 76, 78, 10], ['star', 88, 74, 84, -6], ['flag', 28, 86, 80, 4], ['eye', 69, 87, 80, -4]];
   P.push({ sec: 'intro', html: `<section class="card land" drawable data-c="coral" data-sec="intro">
     <div class="scatter" aria-hidden="true">${SCATTER.map(([n, x, y, w, r]) => pixSVG(n, { cls: 'sk" style="left:' + x + '%;top:' + y + '%;width:' + w + 'px;transform:translate(-50%,-50%) rotate(' + r + 'deg)' })).join('')}</div>
-    <div class="land-c">${pixSVG('mascot', { cls: 'big-m' })}${isSample ? '' : `<p class="eyebrow">${esc(LABEL)}${D.toDate ? ' so far' : ''}${D.plan ? ' + ' + esc(PLAN_LABEL) + ' plan' : ' · wrapped with AI'}</p>`}<h1>${isSample ? 'Example<br>Wrapped' : esc(first ? first + "'s " + SHORT : 'Your ' + SHORT)}</h1><p class="tag">${esc(D.tagline || 'The work, the habits and the people that made your ' + KIND + '.')}</p></div></section>` });
+    <div class="land-c">${pixSVG('mascot', { cls: 'big-m' })}${isSample ? '' : `<p class="eyebrow">${esc(LABEL)}${D.plan ? ' + ' + esc(PLAN_LABEL) : ' · wrapped with AI'}</p>`}<h1>${isSample ? 'Example<br>Wrapped' : esc(first ? first + "'s " + SHORT : 'Your ' + SHORT)}</h1><p class="tag">${esc(D.tagline || 'The work, the habits and the people that made your ' + KIND + '.')}</p></div></section>` });
 
   // numbers
   const N = D.numbers || {};
@@ -951,37 +954,6 @@ sentence states a fact, a number or an example.
       </div>`, { lead: 'First, the numbers', rows: tiles.map(t => [t.value, t.label]), icon: 'bars' });
   }
 
-  // themes
-  const TH = (D.themes || []).slice(0, 5), tMax = Math.max(...TH.map(t => +t.share || 0), 1);
-  if (TH.length) add('numbers', `${lead('Here’s what you came to me for')}
-    <div class="note"><ul class="th">${TH.map(t => `<li><b>${esc(t.title)}</b><em>${esc(t.share)}%</em><span>${esc(t.line)}</span><s><i style="width:${(+t.share || 0) / tMax * 100}%"></i></s></li>`).join('')}</ul></div>`,
-    { lead: 'Here’s what you came to me for', rows: TH.map(t => [t.share + '%', t.title]), icon: 'bars' });
-
-  // their words, and the move they repeat
-  const Q = D.quote, S = D.signature;
-  const hasQ = !!(Q && Q.text), hasS = !!(S && S.title);
-  const quoteHTML = hasQ ? `<div class="duo">${pixSVG('quote')}<div class="txt"><p class="q">“${esc(Q.text)}”</p>
-      <p class="by">${esc(Q.by || first || 'You')}${Q.when ? ', ' + esc(Q.when) : ''}</p>${Q.line ? `<p class="tx">${esc(Q.line)}</p>` : ''}</div></div>` : '';
-  const sigHTML = hasS ? `<div class="duo r"><div class="txt"><h2 class="hl">${esc(S.title)}</h2>
-      ${num(S.count) !== null ? `<p class="big-n">${esc(S.count)}<small>times this ${KIND}</small></p>` : ''}<p class="tx">${esc(S.line)}</p></div>${pixSVG('bolt')}</div>` : '';
-  if (hasQ) add('you', `${lead('In your own words')}
-    <div class="note">${quoteHTML}${hasS ? `<div class="also"><h3>Your go-to move</h3>${sigHTML}</div>` : ''}</div>`,
-    { lead: 'In your own words', title: '“' + Q.text + '”', body: (Q.by || first || 'You') + (Q.when ? ', ' + Q.when : ''), icon: 'quote', serifItalic: true });
-  else if (hasS) add('you', `${lead('The move you made more than any other')}<div class="note">${sigHTML}</div>`,
-    { lead: 'The move you made more than any other', title: S.title, big: num(S.count) !== null ? S.count + ' times' : '', body: S.line, icon: 'bolt' });
-
-  // promotion
-  const PR = D.promotion;
-  if (PR && PR.title) add('you', `${lead('If I could give you a new title')}
-    <div class="note duo r">${stamp('Your suggested title')}<div class="txt"><h2 class="hl xl">${esc(PR.title)}</h2><p class="tx">${esc(PR.line)}</p></div>${pixSVG('medal')}</div>`,
-    { lead: 'If I could give you a new title', stamp: 'Your suggested title', title: PR.title, body: PR.line, icon: 'medal' });
-
-  // biggest moves
-  const MV = (D.moves || []).slice(0, 4);
-  if (MV.length) add('work', `${lead(COUNT[MV.length] + (MV.length === 1 ? ' moment' : ' moments') + ' from your ' + KIND)}
-    <div class="moves" style="--n:${MV.length}">${MV.map(m => `<div class="pad"><p class="m"><span>${esc(m.month)}</span><span>${esc(YEAR)}</span></p><b>${esc(m.title)}</b><span>${esc(m.line)}</span></div>`).join('')}</div>`,
-    { lead: COUNT[MV.length] + (MV.length === 1 ? ' moment' : ' moments') + ' from your ' + KIND, rows: MV.map(m => [m.month, m.title]), icon: 'cal', small: true });
-
   // what they built
   const bars = series => {
     const se = series.slice(0, 12), mx = Math.max(...se.map(v => +v.value || 0), 1), pk = se.findIndex(v => (+v.value || 0) === mx);
@@ -996,11 +968,23 @@ sentence states a fact, a number or an example.
     const top = (CD.top || []).slice(0, 4).map(t => ({ label: t.name, value: t.commits })), se = CD.series || [];
     const total = num(CD.commits).toLocaleString('en-US') + (num(CD.commits) === 1 ? ' commit' : ' commits');
     const where = num(CD.repos) ? ' across ' + CD.repos + (num(CD.repos) === 1 ? ' project' : ' projects') : '';
-    add('work', `${lead('What you built')}
+    add('numbers', `${lead('What you built')}
       <div class="note"><div class="txt"><h2 class="hl">${esc(CD.title)}</h2><p class="tx">${esc([total + where + '.', CD.line].filter(Boolean).join(' '))}</p></div>
         <div class="${se.length && top.length ? 'code' : ''}">${se.length ? bars(se) : ''}${top.length ? rows(top) : ''}</div></div>`,
       { lead: 'What you built', title: CD.title, big: total, body: CD.line, icon: 'branch' });
   }
+
+  // themes
+  const TH = (D.themes || []).slice(0, 5), tMax = Math.max(...TH.map(t => +t.share || 0), 1);
+  if (TH.length) add('numbers', `${lead('Here’s what you came to me for')}
+    <div class="note"><ul class="th">${TH.map(t => `<li><b>${esc(t.title)}</b><em>${esc(t.share)}%</em><span>${esc(t.line)}</span><s><i style="width:${(+t.share || 0) / tMax * 100}%"></i></s></li>`).join('')}</ul></div>`,
+    { lead: 'Here’s what you came to me for', rows: TH.map(t => [t.share + '%', t.title]), icon: 'bars' });
+
+  // biggest moves
+  const MV = (D.moves || []).slice(0, 4);
+  if (MV.length) add('work', `${lead(COUNT[MV.length] + (MV.length === 1 ? ' moment' : ' moments') + ' from your ' + KIND)}
+    <div class="moves" style="--n:${MV.length}">${MV.map(m => `<div class="pad"><p class="m"><span>${esc(m.month)}</span><span>${esc(YEAR)}</span></p><b>${esc(m.title)}</b><span>${esc(m.line)}</span></div>`).join('')}</div>`,
+    { lead: COUNT[MV.length] + (MV.length === 1 ? ' moment' : ' moments') + ' from your ' + KIND, rows: MV.map(m => [m.month, m.title]), icon: 'cal', small: true });
 
   /* one extra card, so the deck stays short: skills, or a flex card for people who don't use them */
   const K = D.skills;
@@ -1010,15 +994,14 @@ sentence states a fact, a number or an example.
   // skill
   if (showK) {
     const top = K.top.slice(0, 5), mx = Math.max(...top.map(s => +s.uses || 0), 1);
-    const idle = K.idle ? K.idle + (K.idle === 1 ? ' of your skills wasn’t' : ' of your skills weren’t') + ' used' + ((K.idleExamples || []).length ? ', including ' + K.idleExamples.slice(0, 3).map(n => '/' + n).join(', ') : '') + '.' : '';
     add('work', `${lead('The skill you ran the most')}
       <div class="k-wrap"><div class="txt"><h2 class="hl xl" style="white-space:nowrap">/${esc(top[0].name)}</h2>
-        <p class="big-n">${esc(top[0].uses)}<small>times you ran it</small></p><p class="tx">${esc([idle, K.line].filter(Boolean).join(' '))}</p></div>
+        <p class="big-n">${esc(top[0].uses)}<small>times you ran it</small></p><p class="tx">${esc(K.line || '')}</p></div>
       <div class="tcard"><div class="tc-in"><div class="tc-top"><span>Skill card</span><span>${esc(LABEL)}</span></div>
         <div class="tc-art"><p class="tc-rank">Most used</p><p class="tc-name">/${esc(top[0].name)}</p></div>
         <div class="tc-stat"><b>${esc(top[0].uses)}</b><span>runs</span></div>
         <ul class="tc-rows">${top.slice(1).map((s, i) => `<li><em>#${i + 2}</em><b>/${esc(s.name)}</b><s style="width:${Math.max(6, (+s.uses || 0) / mx * 100)}%"></s><span>${esc(s.uses)}</span></li>`).join('')}</ul></div></div></div>`,
-      { lead: 'The skill you ran the most', title: '/' + top[0].name, big: top[0].uses + ' sessions', body: idle, icon: 'star' });
+      { lead: 'The skill you ran the most', title: '/' + top[0].name, big: top[0].uses + ' sessions', body: K.line || '', icon: 'star' });
   }
 
   // flexible cards: what each person's tools and connectors can actually show
@@ -1043,14 +1026,33 @@ sentence states a fact, a number or an example.
     }
   });
 
+  // their words, and the move they repeat
+  const Q = D.quote, S = D.signature;
+  const hasQ = !!(Q && Q.text), hasS = !!(S && S.title);
+  const quoteHTML = hasQ ? `<div class="duo">${pixSVG('quote')}<div class="txt"><p class="q">“${esc(Q.text)}”</p>
+      <p class="by">${esc(Q.by || first || 'You')}${Q.when ? ', ' + esc(Q.when) : ''}</p>${Q.line ? `<p class="tx">${esc(Q.line)}</p>` : ''}</div></div>` : '';
+  const sigHTML = hasS ? `<div class="duo r"><div class="txt"><h2 class="hl">${esc(S.title)}</h2>
+      ${num(S.count) !== null ? `<p class="big-n">${esc(S.count)}<small>times this ${KIND}</small></p>` : ''}<p class="tx">${esc(S.line)}</p></div>${pixSVG('bolt')}</div>` : '';
+  if (hasQ) add('you', `${lead('In your own words')}
+    <div class="note">${quoteHTML}${hasS ? `<div class="also"><h3>Your go-to move</h3>${sigHTML}</div>` : ''}</div>`,
+    { lead: 'In your own words', title: '“' + Q.text + '”', body: (Q.by || first || 'You') + (Q.when ? ', ' + Q.when : ''), icon: 'quote', serifItalic: true });
+  else if (hasS) add('you', `${lead('The move you made more than any other')}<div class="note">${sigHTML}</div>`,
+    { lead: 'The move you made more than any other', title: S.title, big: num(S.count) !== null ? S.count + ' times' : '', body: S.line, icon: 'bolt' });
+
+  // promotion
+  const PR = D.promotion;
+  if (PR && PR.title) add('you', `${lead('If I could give you a new title')}
+    <div class="note duo r">${stamp('Your suggested title')}<div class="txt"><h2 class="hl xl">${esc(PR.title)}</h2><p class="tx">${esc(PR.line)}</p></div>${pixSVG('medal')}</div>`,
+    { lead: 'If I could give you a new title', stamp: 'Your suggested title', title: PR.title, body: PR.line, icon: 'medal' });
+
   // people: the main collaborator, then thank-yous
   const PT = D.partner && D.partner.name ? D.partner : null;
-  const AW = (D.awards || []).filter(a => a && a.name && (!PT || a.name !== PT.name)).slice(0, PT ? 2 : 3);
+  const AW = (D.awards || []).filter(a => a && a.name && (!PT || a.name !== PT.name)).slice(0, 3);
   const MEDAL = [null, { y: 's' }, { y: 'z' }];
   const awHTML = AW.length ? `<ul class="aw">${AW.map((a, i) => `<li>${pixSVG('trophy', { swap: MEDAL[i], cls: '' })}<div><b>${esc(a.name)}</b><span>${esc(a.award)}</span></div></li>`).join('')}</ul>` : '';
   if (PT) add('people', `${lead('Who you worked with most')}
     <div class="note"><div class="duo r"><div class="txt"><h2 class="hl xl">${esc(PT.name)}</h2><p class="tx">${esc(PT.line)}</p></div>${pixSVG('pair')}</div>
-      ${awHTML ? `<div class="also"><h3>A few thank-yous</h3>${awHTML}</div>` : ''}</div>`,
+      ${awHTML ? `<div class="also"><h3>A few other thank yous</h3>${awHTML}</div>` : ''}</div>`,
     { lead: 'Who you worked with most', stamp: 'Most frequent collaborator', title: PT.name, body: PT.line, icon: 'pair' });
   else if (awHTML) add('people', `${lead('A few thank-yous')}<div class="note">${awHTML}</div>`,
     { lead: 'A few thank-yous', rows: AW.map(a => [a.name, a.award]), icon: 'trophy', small: true });
@@ -1110,21 +1112,22 @@ sentence states a fact, a number or an example.
 
   const bets = ((PL && PL.bets) || []).slice(0, 3);
   if (bets.length) {
-    const ld = 'Your ' + (bets.length === 1 ? 'bet' : COUNT[bets.length].toLowerCase() + ' bets') + ' for ' + PLAN_LABEL;
+    const ld = 'Your ' + (bets.length === 1 ? 'suggested bet' : COUNT[bets.length].toLowerCase() + ' suggested bets') + ' for ' + PLAN_LABEL;
     add('plan', `${lead(ld)}
       <div class="note"><h2 class="hl">${esc(PL.theme || 'What comes next')}</h2>${PL.line ? `<p class="tx" style="margin-top:8px">${esc(PL.line)}</p>` : ''}
         <ol class="bets" style="margin-top:clamp(16px,2.6vh,26px)">${bets.map((b, i) => `<li><i>0${i + 1}</i><div><b>${esc(b.title)}</b>${b.why ? `<span>${esc(b.why)}</span>` : ''}${b.milestone ? `<small>${esc(b.milestone)}</small>` : ''}</div></li>`).join('')}</ol></div>`,
       { lead: ld, rows: bets.map((b, i) => ['0' + (i + 1), b.title]), icon: 'compass', small: true }, '', planPriv);
   }
 
-  const stops = ((PL && PL.stop) || []).slice(0, 4);
+  const stops = ((PL && PL.stop) || []).slice(0, 3);
+  const stopParts = x => { const i = String(x).indexOf('. '); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 2)]; };
   if (stops.length || AU.length) {
     const ld = stops.length && AU.length ? 'What to stop, and what to hand me' : stops.length ? 'What to stop' : 'What to hand me';
-    const stopHTML = stops.length ? `<div class="stopping"><p>Stop doing</p><ul>${li(stops)}</ul></div>` : '';
-    const autoHTML = AU.length ? `<div class="g0"><p>Hand to your AI</p><ul>${AU.map(a => `<li><b>${esc(a.task)}</b>${esc([a.how, a.evidence].filter(Boolean).join(' '))}</li>`).join('')}</ul></div>` : '';
+    const stopHTML = stops.length ? `<div class="stopping"><p>Stop doing</p><ul>${stops.map(x => { const [t, l] = stopParts(x); return `<li><b>${esc(t)}</b>${esc(l)}</li>`; }).join('')}</ul></div>` : '';
+    const autoHTML = AU.length ? `<div class="g0"><p>Hand to your AI</p><ul>${AU.map(a => `<li><b>${esc(a.task)}</b>${esc(a.how || a.evidence)}</li>`).join('')}</ul></div>` : '';
     add('plan', `${lead(ld)}
       <div class="note"><h2 class="hl">Make room for the bets</h2><div class="groups" style="margin-top:clamp(16px,2.4vh,24px)">${stopHTML}${autoHTML}</div></div>`,
-      { lead: ld, rows: (stops.length ? stops.map(x => ['Stop', x]) : AU.map(a => ['Hand off', a.task])), icon: 'bolt', small: true }, '', planPriv);
+      { lead: ld, rows: (stops.length ? stops.map(x => ['Stop', stopParts(x)[0]]) : AU.map(a => ['Hand off', a.task])), icon: 'bolt', small: true }, '', planPriv);
   }
 
   const ST = (PL && PL.start) || {}, steps = (ST.steps || []).slice(0, 4), habits = ((PL && PL.habits) || []).slice(0, 3);
@@ -1362,8 +1365,8 @@ sentence states a fact, a number or an example.
     $('planBtn').addEventListener('click', () => showModal('planModal', true));
     $('planX').addEventListener('click', closeModals);
     $('planCopy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(planMarkdown()); $('planCopy').textContent = 'Copied'; setTimeout(() => { $('planCopy').textContent = 'Copy Markdown'; }, 2000); }
-      catch (e) { $('planNote').textContent = 'Copy failed here. Use Print / Save PDF or open the saved ~/wrapped/plan-*.md file.'; }
+      try { await navigator.clipboard.writeText(planMarkdown()); $('planCopy').textContent = 'Copied'; setTimeout(() => { $('planCopy').textContent = 'Copy plan'; }, 2000); }
+      catch (e) { $('planNote').textContent = 'Copy failed here. Use Print / Save PDF instead.'; }
     });
     $('planPrint').addEventListener('click', () => window.print());
   }

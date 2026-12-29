@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Wrapped",
     "shortDescription": "Visual month or year review + plan",
-    "longDescription": "Turn your month or year into a visual review and a plan for what comes next.\n\nWrapped reads your AI chats (Claude Code, Codex, Antigravity, Gemini CLI) and the apps you've connected (calendar, meeting notes, email, git). It asks about your goal and what gives you energy, then builds a private page you can click through, plus an editable plan.\n\nWrapped has no server or account, and your page stays on your computer. The AI you use processes what it reads, under its own terms. If you like this plugin, please star it on GitHub: https://github.com/petergyang/wrapped",
+    "longDescription": "Turn your month or year into a visual review and a plan for what comes next.\n\nWrapped reads your AI chats (Claude Code, Codex, Antigravity, Gemini CLI) and the apps you've connected (calendar, meeting notes, email, git). It asks about your goal and what gives you energy, then builds a private page you can click through, ending with a plan.\n\nWrapped has no server or account, and your page stays on your computer. The AI you use processes what it reads, under its own terms. If you like this plugin, please star it on GitHub: https://github.com/petergyang/wrapped",
     "developerName": "Peter Yang",
     "category": "Productivity",
     "capabilities": [
