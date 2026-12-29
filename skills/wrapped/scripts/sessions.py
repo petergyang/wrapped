@@ -69,8 +69,10 @@ LONG = 100  # words. Longer messages are mostly pasted text, so --count reports 
 PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
 CUT = 4000  # characters kept of each message in the --messages file
 PASTED = ' [pasted text] '
+# notes the app adds to a message you typed
+APP_NOTE_RE = re.compile(r'<(system-reminder|artifact-view-context|widget_context_hint)\b[^>]*>.*?</\1\b[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
-AUTOMATED = ('Automation: ', 'Background (from the session that started this one)')  # scheduled runs and briefs written by an AI
+AUTOMATED = ('Automation: ', 'Background (from the session that started this one)', 'Task (from the session that started this one)')  # scheduled runs and briefs written by an AI
 CODEX_PREAMBLE = ('# Files mentioned by the user', '# Files pasted by the user', '# In app browser')
 
 
@@ -362,7 +364,11 @@ class Reader:
         if not isinstance(c, str) or not c.strip():
             return
         t = local(d.get('timestamp', ''))
-        text = c.strip()
+        text = APP_NOTE_RE.sub(' ', c).strip()
+        if text.startswith('<pasted_content'):
+            text = PASTE_RE.sub(PASTED, text).strip()
+        if not text:
+            return
         m = re.search(r'<command-name>/?([\w:.-]+)</command-name>', text)
         if m:
             name = m.group(1)
