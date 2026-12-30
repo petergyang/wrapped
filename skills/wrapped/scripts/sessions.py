@@ -1258,7 +1258,10 @@ def main():
         'notes': r.notes,
     }
     if a.git:
-        res['git'] = git_commits(cwds_seen(start, skip), start, end, skip)
+        try:
+            res['git'] = git_commits(cwds_seen(start, skip), start, end, skip)
+        except FileNotFoundError:
+            r.notes.append("git isn't installed, so commits weren't counted.")
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 

@@ -314,7 +314,7 @@ button.lite,a.lite{background:rgba(20,20,19,.08);color:var(--ink)}
   <p class="priv-warn" id="sharePriv" hidden>Heads up: this card is marked private. Check it before posting.</p>
   <img id="shareImg" alt="">
   <div class="acts"><button type="button" id="shareCopy">Copy image</button></div>
-  <p class="hint" id="shareHint">Or right-click or long-press the image to save it. To share all of it, use Share at the top of this page.</p>
+  <p class="hint" id="shareHint">Or right-click or long-press the image to save it.</p>
 </div>
 <div class="modal" id="planModal" hidden role="dialog" aria-modal="true" aria-labelledby="planT">
   <button type="button" class="x" id="planX" aria-label="Close">&times;</button>
@@ -1002,7 +1002,7 @@ sentence states a fact, a number or an example.
         <div class="tc-art"><p class="tc-rank">Most used</p><p class="tc-name">/${esc(top[0].name)}</p></div>
         <div class="tc-stat"><b>${esc(top[0].uses)}</b><span>runs</span></div>
         <ul class="tc-rows">${top.slice(1).map((s, i) => `<li><em>#${i + 2}</em><b>/${esc(s.name)}</b><s style="width:${Math.max(6, (+s.uses || 0) / mx * 100)}%"></s><span>${esc(s.uses)}</span></li>`).join('')}</ul></div></div></div>`,
-      { lead: 'The skill you ran the most', title: '/' + top[0].name, big: top[0].uses + ' sessions', body: K.line || '', icon: 'star' });
+      { lead: 'The skill you ran the most', title: '/' + top[0].name, big: top[0].uses + (+top[0].uses === 1 ? ' run' : ' runs'), body: K.line || '', icon: 'star' });
   }
 
   // flexible cards: what each person's tools and connectors can actually show
@@ -1229,7 +1229,7 @@ sentence states a fact, a number or an example.
       }
     }
     // footer
-    x.fillStyle = INK; x.font = '600 24px "IBM Plex Mono"'; x.textBaseline = 'middle'; x.fillText('WRAPPED WITH AI', 70, H - 80);
+    x.fillStyle = INK; x.font = '600 24px "IBM Plex Mono"'; x.textBaseline = 'middle'; x.fillText('MADE WITH /WRAPPED · GITHUB.COM/PETERGYANG/WRAPPED', 70, H - 80);
     return cv;
   };
 
@@ -1376,7 +1376,7 @@ sentence states a fact, a number or an example.
   $('shareBtn').addEventListener('click', async () => {
     const page = NAV[cur].page; if (!page) return;
     $('sharePriv').hidden = !page.priv;
-    $('shareHint').textContent = 'Or right-click or long-press the image to save it. To share all of it, use Share at the top of this page.';
+    $('shareHint').textContent = 'Or right-click or long-press the image to save it.';
     $('shareCopy').textContent = 'Copy image';
     showModal('share', true);
     shareCanvas = await drawShare(page);

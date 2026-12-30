@@ -20,7 +20,7 @@ ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair', 'compas
 PRIVATE = [
     (re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
     (re.compile(r'(?<!\d)(?!\d{4}-\d{2}-\d{2}\b)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
-    (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][A-Za-z0-9]{12,}'), 'what looks like a secret key'),
+    (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][\w-]{12,}|\bAKIA[0-9A-Z]{16}\b'), 'what looks like a secret key'),
 ]
 
 
@@ -56,6 +56,8 @@ def check(d):
             err.append('missing "%s"' % k)
     if d.get('kind') not in ('month', 'year'):
         err.append('"kind" must be "month" or "year"')
+    if d.get('kind') == 'month' and not re.fullmatch(r'\d{4}-\d{2}', slug(d)):  # else it would save over the year
+        err.append('for a month, "label" must look like "December 2026"')
     if d.get('source') == 'sample':
         warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
     if d.get('scope') and d['scope'] not in ('work only', 'work and personal'):

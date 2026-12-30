@@ -76,7 +76,7 @@ Run this when `~/.config/wrapped/config.md` does not exist, or when the user ask
 The message is two lines, plus a question if one applies:
 
 1. The page is open (or ready, if you couldn't open it), with its link, and the last four cards are the plan.
-2. They can ask you to change anything, and **Share this card** saves a card as an image.
+2. They can ask you to change anything, and **Share this card** turns a card into an image they can copy.
 3. End with one question, only if it applies:
    - **Claude Code keeps logs for less than a year** (`keeps_a_year: false`): explain that it deletes old chats, so next year's Wrapped would miss them, and ask whether to keep them for 400 days. Only on a yes, set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`. Never fold this into another question.
    - **Otherwise, after a monthly run:** offer once to run `/wrapped` on the 1st of each month. Set it up only on a yes.
