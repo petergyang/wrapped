@@ -8,6 +8,7 @@ python3 scripts/sessions.py --period 2026-12    # one month (month to date if cu
 python3 scripts/sessions.py --period 2026 --git # one year (year to date if current year) + git commits
 python3 scripts/sessions.py --period 2026 --count "too long|shorter"  # count messages that contain these words
 python3 scripts/sessions.py --period 2026 --messages msgs.txt  # also write their messages to a file to read and search
+python3 scripts/sessions.py --period 2026 --skip-projects taxes --skip-tools codex  # leave more out for this run
 python3 scripts/build.py data.json --open       # check, save history, build the page, open
 python3 scripts/build.py data.json --check      # validate JSON only
 python3 scripts/build.py --sample --open        # build and open the Sam example page
@@ -35,7 +36,9 @@ Both scripts require Python 3.9+ and zero third-party packages. Archived Codex s
 | `~/.config/wrapped/history/<YYYY-MM or YYYY>.json` | Full Wrapped data behind each run, including its plan, saved by `build.py` |
 | `~/wrapped/wrapped-<YYYY-MM or YYYY>.html` | Private Wrapped pages, each ending with its plan |
 
-Saved session months hold counts, project folder names, skill names, model names, and short phrases (2 to 6 words) typed 3+ times. Skipped folders keep counts only, never phrases.
+Saved session months hold counts, folder names, skill names, model names, and random session IDs, never anything the user typed. For a skipped folder they leave out the skill and model names. Only the user's own account on the computer can open these files.
+
+A folder inside a git repo counts under the repo, and a git worktree counts under its main copy.
 
 ## Settings file
 
@@ -64,7 +67,7 @@ Time zone: America/Los_Angeles
 - [x] Custom: ~/Documents/weekly-notes (my Friday notes)
 ```
 
-`Scope` is `work and personal` (default) or `work only`. `Skip folders` lists only folders the user asked to leave out, and maps to `sessions.py --skip-projects`. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so later runs leave them out.
+`Scope` is `work and personal` (default) or `work only`. `Skip folders` lists only folders the user asked to leave out, as names (`taxes`) or paths (`~/work/client`), separated by commas. `sessions.py` leaves out each one with everything inside it, and any AI tool whose logs line is unchecked. Keep those lines worded as above so it can read them. `People` is `first names` or `none`. `Time zone` is the user's home zone; `sessions.py` reads it from this file and counts every day and hour in it. Sources the user turned off stay unchecked so later runs leave them out.
 
 ## Counting phrases
 
@@ -77,10 +80,11 @@ Time zone: America/Los_Angeles
 | `totals.prompts_you_typed`, `sessions`, `active_days`, `longest_streak_days` | `numbers.tiles` (pick the 4 strongest) |
 | `totals.by_agent` | Breakdown across Claude Code, Codex, Antigravity, Gemini CLI (optional `flex` list) |
 | `hours_0_to_100`, `peak_hour` | `numbers.hours`, `numbers.peakNote` |
+| `projects_skipped`, `tools_off` | Check these match what the user turned off |
 | `logs_start` (tools whose logs begin over a week into the period) | `numbers.footnote` |
 | `--themes` shares | `themes` |
 | `skills` | `skills.top` (first 5) |
-| `repeated_phrases` | Candidates for `quote` and `signature` (confirm the count with `--count`) |
+| `repeated_phrases` (only from chats still on this computer) | Candidates for `quote` and `signature` (confirm the count with `--count`) |
 | `projects` | Candidates for `moves` (use plain descriptions for private folders); an early `last` date is a candidate for `unfinished` |
 | `by_month` (year) or `by_day` (month, roll into weeks) | `flex` chart |
 | `git.commits`, `git.repos`, `git.top_repos`, `git.by_month` (year) or `git.by_week_starting` (month) | `code` |

@@ -9,7 +9,7 @@
 The page is assets/template.html with only its wrap-data block replaced. Never edit the template's
 code to fit the data: fix the data instead.
 """
-import argparse, datetime as dt, html as html_lib, json, os, re, shutil, subprocess, sys, webbrowser
+import argparse, datetime as dt, html as html_lib, json, os, pathlib, re, shutil, subprocess, sys, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, '..', 'assets', 'template.html')
@@ -17,22 +17,99 @@ STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/
 OUT_DIR = os.path.expanduser('~/wrapped')
 BLOCK = re.compile(r'(<script type="application/json" id="wrap-data">)(.*?)(</script>)', re.S)
 ICONS = {'bars', 'branch', 'list', 'cal', 'star', 'bolt', 'eye', 'pair', 'compass', 'sun'}
-PRIVATE = [
-    (re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+'), 'an email address'),
-    (re.compile(r'(?<!\d)(?!\d{4}-\d{2}-\d{2}\b)(\+?\d[\d\s().-]{8,}\d)(?!\d)'), 'what looks like a phone number'),
-    (re.compile(r'(?i)\b(sk|pk|ghp|xox[bp])[-_][\w-]{12,}|\bAKIA[0-9A-Z]{16}\b'), 'what looks like a secret key'),
-]
+EMAIL_RE = re.compile(r'[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b')
+PHONE_RE = re.compile(r'(?<![\w.-])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})(?:[\s.-]?\d{2,4}){2,4}(?![\w-])')
+SECRET_RE = re.compile(
+    r'\b(?:[sr]k|pk)[-_](?:live|test|proj|ant|svcacct|admin|or)[-_][\w-]{10,}|\bsk-(?=\w*\d)[A-Za-z0-9]{20,}'  # Stripe, OpenAI, Anthropic
+    r'|\bgh[pousr]_[A-Za-z0-9]{16,}|\bgithub_pat_\w{16,}|\bglpat-[\w-]{16,}|\bxox[a-z]-[\w-]{10,}'  # GitHub, GitLab, Slack
+    r'|\bnpm_[A-Za-z0-9]{24,}|\bhf_[A-Za-z0-9]{24,}|\bAIza[\w-]{30,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b'  # npm, Hugging Face, Google, AWS
+    r'|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY')
+# what each field must be, so a mistake gets a clear message
+SHAPES = {dict: ('numbers', 'quote', 'signature', 'promotion', 'code', 'partner', 'skills', 'unfinished', 'unnoticed', 'wrap', 'plan', 'energy'),
+          list: ('sources', 'themes', 'moves', 'awards', 'flex', 'automate')}
+ITEMS = ('themes', 'moves', 'awards', 'flex', 'automate', 'numbers.tiles', 'code.series', 'code.top', 'skills.top', 'unfinished.items',
+         'unnoticed.groups', 'plan.bets', 'plan.start.steps')
+NUMBERS = ('themes.share', 'code.series.value', 'code.top.commits', 'skills.top.uses')
+
+
+def template():
+    with open(TEMPLATE, encoding='utf-8') as fh:
+        return fh.read()
 
 
 def template_data():
-    return json.loads(BLOCK.search(open(TEMPLATE, encoding='utf-8').read()).group(2))
+    return json.loads(BLOCK.search(template()).group(2))
+
+
+def private_things(s):
+    """What in this text should never be on a page."""
+    out = ['an email address'] if EMAIL_RE.search(s) else []
+    for m in PHONE_RE.finditer(s):
+        groups = re.findall(r'\d+', m.group())
+        years = all(re.fullmatch(r'(?:19|20)\d\d', g) for g in groups)
+        date = re.match(r'(?:19|20)\d\d[-. ]\d\d[-. ]\d\d(?!\d)', m.group())
+        if 10 <= len(''.join(groups)) <= 15 and not years and not date:
+            out.append('what looks like a phone number')
+            break
+    return out + (['what looks like a secret key'] if SECRET_RE.search(s) else [])
+
+
+def private_folder(path):
+    """A folder only you can open."""
+    os.makedirs(path, exist_ok=True)
+    try:
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
+
+
+def private_file(path):
+    """Open a file for writing that only you can read."""
+    fh = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8', errors='replace')
+    try:
+        os.chmod(path, 0o600)  # in case it was there already
+    except OSError:
+        pass
+    return fh
+
+
+def find(d, path):
+    """Every value at a path like plan.bets.title, looking inside lists."""
+    out = [d]
+    for k in path.split('.'):
+        out = [y for x in out for y in (x if isinstance(x, list) else [x]) if isinstance(y, dict)]
+        out = [x[k] for x in out if x.get(k) is not None]
+    return out
+
+
+def check_shapes(d):
+    if not isinstance(d, dict):
+        return ['the file must hold one JSON object']
+    err = []
+    for kind, keys in SHAPES.items():
+        err += ['"%s" must be %s' % (k, 'an object {...}' if kind is dict else 'a list [...]') for k in keys if (d.get(k) or d.get(k) in ([], {})) and not isinstance(d[k], kind)]
+    if any(not isinstance(x, dict) for x in find(d, 'plan.start')):
+        err.append('"plan.start" must be an object {...}')
+    for path in ITEMS:
+        if any(not isinstance(v, list) or any(not isinstance(x, dict) for x in v) for v in find(d, path)):
+            err.append('"%s" must be a list of objects [{...}]' % path)
+    if err:
+        return err
+    values = [(p, v) for p in NUMBERS for v in find(d, p)]
+    values += [('flex.series.value', v) for f in find(d, 'flex') for x in f if x.get('kind') == 'chart' for v in find(x, 'series.value')]
+    for p, v in values + [('signature.count', v) for v in find(d, 'signature.count')]:
+        try:
+            float(v)
+        except (TypeError, ValueError):
+            err.append('%s must be a plain number like 1204, not "%s"' % (p, v))
+    return err
 
 
 def slug(d):
     if d.get('kind') == 'month':
         try:
             return dt.datetime.strptime(d['label'], '%B %Y').strftime('%Y-%m')
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, TypeError):
             pass
     return str(d.get('year') or d.get('label') or 'wrapped')
 
@@ -50,7 +127,9 @@ def strings(v, path=''):
 
 def check(d):
     """Return (errors, warnings). Errors stop the build."""
-    err, warn = [], []
+    err, warn = check_shapes(d), []
+    if err:
+        return err, warn
     for k in ('name', 'kind', 'label', 'year'):
         if not d.get(k):
             err.append('missing "%s"' % k)
@@ -58,6 +137,8 @@ def check(d):
         err.append('"kind" must be "month" or "year"')
     if d.get('kind') == 'month' and not re.fullmatch(r'\d{4}-\d{2}', slug(d)):  # else it would save over the year
         err.append('for a month, "label" must look like "December 2026"')
+    if d.get('year') and not re.fullmatch(r'\d{4}', str(d['year'])):  # it names the files, so nothing else is allowed
+        err.append('"year" must be 4 digits, like 2026')
     if d.get('source') == 'sample':
         warn.append('"source" is "sample": the page will show the example badge. Use "personal".')
     if d.get('scope') and d['scope'] not in ('work only', 'work and personal'):
@@ -71,12 +152,12 @@ def check(d):
         if len(n.get('tiles') or []) not in (0, 4):
             warn.append('numbers.tiles shows best with exactly 4 tiles')
         h = n.get('hours')
-        if h is not None and (len(h) != 24 or any(not isinstance(x, (int, float)) or x < 0 or x > 100 for x in h)):
+        if h is not None and (not isinstance(h, list) or len(h) != 24 or any(not isinstance(x, (int, float)) or x < 0 or x > 100 for x in h)):
             err.append('numbers.hours must be 24 numbers from 0 to 100')
     th = d.get('themes') or []
     if th and abs(sum(float(t.get('share') or 0) for t in th) - 100) > 2:
         warn.append('themes shares add up to %s, not 100' % sum(float(t.get('share') or 0) for t in th))
-    q = (d.get('quote') or {}).get('text') or ''
+    q = str((d.get('quote') or {}).get('text') or '')
     if len(q.split()) > 20:
         warn.append('quote is %d words; keep it under 20' % len(q.split()))
     for k, mx in (('moves', 4), ('awards', 3), ('automate', 3), ('themes', 5)):
@@ -137,23 +218,25 @@ def check(d):
             if not b.get('milestone'):
                 warn.append('plan.bets[%d] has no concrete milestone' % i)
     for path, s in strings(d):
-        for rx, what in PRIVATE:
-            if rx.search(s):
-                err.append('%s contains %s. Take it out.' % (path, what))
+        for what in private_things(s):
+            err.append('%s contains %s. Take it out.' % (path, what))
     if not pl:
         warn.append('no plan: the page will only look back')
     return err, warn
 
 
 def build(d, out):
-    html = open(TEMPLATE, encoding='utf-8').read()
-    blob = json.dumps(d, indent=1, ensure_ascii=False).replace('</', '<\\/')
+    html = template()
+    blob = json.dumps(d, indent=1, ensure_ascii=False).replace('<', '\\u003c')  # so no text can end or break the data block
     html = BLOCK.sub(lambda m: m.group(1) + '\n' + blob + '\n' + m.group(3), html, count=1)
     title = 'Example Wrapped' if d.get('source') == 'sample' else "%s's %s Wrapped" % (d.get('name') or 'Your', d.get('label'))
     html = html.replace('<title>Wrapped</title>', '<title>%s</title>' % html_lib.escape(title), 1)
     out_dir = os.path.dirname(os.path.abspath(out))
-    os.makedirs(out_dir, exist_ok=True)
-    with open(out, 'w', encoding='utf-8') as fh:
+    if out_dir == os.path.abspath(OUT_DIR):
+        private_folder(out_dir)
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+    with private_file(out) as fh:
         fh.write(html)
     thumb = os.path.join(HERE, '..', 'assets', 'thumb.png')
     if os.path.exists(thumb) and not os.path.exists(os.path.join(out_dir, 'thumb.png')):
@@ -169,11 +252,15 @@ def main():
     ap.add_argument('--sample', action='store_true', help='build the example page')
     ap.add_argument('--no-save', action='store_true', help="don't save the data to history")
     a = ap.parse_args()
+    for o in (sys.stdout, sys.stderr):  # Windows can't print emoji otherwise
+        if hasattr(o, 'reconfigure'):
+            o.reconfigure(encoding='utf-8', errors='replace')
     if a.sample:
         d = template_data()
     elif a.data:
         try:
-            d = json.load(open(a.data, encoding='utf-8'))
+            with open(a.data, encoding='utf-8') as fh:
+                d = json.load(fh)
         except (OSError, ValueError) as e:
             sys.exit('Could not read %s: %s' % (a.data, e))
     else:
@@ -191,8 +278,9 @@ def main():
     out = os.path.expanduser(a.out) if a.out else os.path.join(OUT_DIR, 'wrapped-%s.html' % ('example' if a.sample else slug(d)))
     if not a.sample and not a.no_save:
         hist = os.path.join(STATE, 'history', slug(d) + '.json')
-        os.makedirs(os.path.dirname(hist), exist_ok=True)
-        with open(hist, 'w', encoding='utf-8') as fh:
+        for folder in (STATE, os.path.dirname(hist)):
+            private_folder(folder)
+        with private_file(hist) as fh:
             json.dump(d, fh, indent=1, ensure_ascii=False)
         print('saved', hist)
     build(d, out)
@@ -201,7 +289,7 @@ def main():
         if sys.platform == 'darwin':
             subprocess.run(['open', out])
         else:
-            webbrowser.open('file://' + out)
+            webbrowser.open(pathlib.Path(out).resolve().as_uri())
 
 
 if __name__ == '__main__':
