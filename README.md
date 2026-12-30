@@ -2,7 +2,7 @@
 
 Turn your month or year into a visual review and a plan for what comes next, built from your AI chats, calendar, meetings, email, and git.
 
-https://github.com/user-attachments/assets/63d542ae-5406-4dd3-a353-fa5210b88f4e
+https://github.com/user-attachments/assets/7d33c577-e7de-4e73-8aea-582ec8af5ab4
 
 ## Problem
 
