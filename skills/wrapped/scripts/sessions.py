@@ -58,6 +58,7 @@ BUILTIN_CMDS = {
     'quit', 'new', 'reset', 'continue', 'branch', 'fork', 'rename', 'color', 'copy', 'diff', 'files', 'settings', 'stats',
     'install', 'install-github-app', 'install-slack-app', 'keybindings', 'remote-control', 'rc', 'remote-env', 'sandbox',
     'chrome', 'desktop', 'mobile', 'voice', 'allowed-tools', 'reload-plugins', 'extra-usage', 'bashes', 'pr-comments',
+    'rate-limit-options', 'permission-mode', 'update', 'auto-mode-setup',
 }
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
 NO_PROJECT = 'Chats without a project'
@@ -73,7 +74,7 @@ LONG = 100  # words. Longer messages are mostly pasted text, so --count reports 
 PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
 CUT = 4000  # characters kept of each message in the --messages file
 PASTED = ' [pasted text] '
-PASTE_MARK_RE = re.compile(r'\[Pasted text #\d+[^\]]*\]')  # how history.jsonl shows pasted text
+PASTE_MARK_RE = re.compile(r'\[(?:Pasted text|\.\.\.Truncated text) #\d+[^\]]*\]')  # how history.jsonl shows pasted text
 # notes the app adds to a message you typed
 APP_NOTE_RE = re.compile(r'<(system-reminder|artifact-view-context|widget_context_hint)\b[^>]*>.*?</\1\b[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
@@ -277,6 +278,7 @@ class Reader:
         self.notes = []
         self.counters = []
         self.typed = None  # a list when --messages is used
+        self.typed_only = set()  # months with messages from a prompt history
         self.cwds = set()  # folders you worked in, for the git count
         self.said = collections.defaultdict(list)  # when each message was typed, to spot copies
 
@@ -386,6 +388,7 @@ class Reader:
             self.prompt(agent, sid or 'history ' + t.strftime('%Y-%m-%d'), t, text, cwd)
             if len(self.seen) > before:
                 added += 1
+                self.typed_only.add(t.strftime('%Y-%m'))
                 if name and agent == 'Claude Code':
                     self.skill(t, name, cwd)
         if added:
@@ -691,8 +694,10 @@ class Reader:
                 for e in entries if isinstance(entries, list) else ():
                     if isinstance(e, dict) and e.get('type') == 'user':
                         sid = str(e.get('sessionId') or os.path.basename(os.path.dirname(f)))
-                        if sid not in have:
-                            self._gc_prompt(sid, local(e.get('timestamp')), str(e.get('message') or '').strip())
+                        t = local(e.get('timestamp'))
+                        if sid not in have and t:
+                            self._gc_prompt(sid, t, str(e.get('message') or '').strip())
+                            self.typed_only.add(t.strftime('%Y-%m'))
             except (OSError, ValueError):
                 continue
         return stats
@@ -859,6 +864,19 @@ def saw_more(month, snap, live, tz_name):
         last = dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)
         moved = max(sum(x['days'].get(d, 0) for x in snap['projects'].values()) for d in (month + '-01', last.isoformat()))
     return snap.get('prompts', 0) - moved > (live['prompts'] if live else 0)
+
+
+def keep_details(snap, live):
+    """A prompt history has no models or skills the AI picked itself, so keep the ones an earlier run saved."""
+    if not snap or snap.get('v') != live['v']:
+        return
+    for name, old in snap['projects'].items():
+        new = live['projects'].get(name)
+        if new:
+            for k, v in (old.get('models') or {}).items():
+                new['models'][k] = sorted(set(v) | set(new['models'].get(k, [])))
+            for k, v in (old.get('skills') or {}).items():
+                new['skills'][k] = max(v, new['skills'].get(k, 0))
 
 
 def save_snap(month, fb):
@@ -1291,6 +1309,8 @@ def main():
         if not a.no_save:
             forget_phrases(mo, skip)
         snap = load_snap(mo)
+        if live and mo in r.typed_only:
+            keep_details(snap, live)
         if live and not a.no_save:
             save_snap(mo, live)
         if saw_more(mo, snap, live, tz_name):
