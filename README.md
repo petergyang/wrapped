@@ -2,7 +2,7 @@
 
 Turn your month or year into a visual review and a plan for what comes next, built from your AI chats, calendar, meetings, email, and git.
 
-![Tapping through an example 2026 Wrapped, from the numbers to the 2027 plan](assets/wrapped-demo.gif)
+https://github.com/user-attachments/assets/63d542ae-5406-4dd3-a353-fa5210b88f4e
 
 ## Problem
 
