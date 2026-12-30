@@ -8,9 +8,9 @@ https://github.com/user-attachments/assets/7d33c577-e7de-4e73-8aea-582ec8af5ab4
 
 ## Problem
 
-If you talk to AI all day like me, your chats hold a record of your whole year. But most AI recaps only count tokens and streaks, and most New Year plans start from a blank page.
+If you talk to AI all day like me, your AI chats have more insights about you than any other app.
 
-`/wrapped` finds 10+ unique insights across your AI chats and presents them to you in a visually engaging way. I promise that it will uncover something you may not have realized about yourself.
+`/wrapped` finds 10+ unique insights across your AI chats and connected apps and presents them to you in a visually engaging way. Everything is private and local by default.
 
 ## How to install /wrapped
 
