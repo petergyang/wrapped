@@ -44,7 +44,7 @@ Run this when `~/.config/wrapped/config.md` does not exist, or when the user ask
 
    Question 1 asks about the period being planned in step 1: next year or this year for a yearly review, and next month or this month for a monthly one.
 
-   Add a line only when your sources cover much less than the period, such as 30 days of Claude Code and nothing else. Say how far back you can see and that a calendar or email would fill the gap.
+   Add a line only when your sources cover much less than the period, such as 30 days of Claude Code and nothing else. Say how far back you can see (for Claude Code, count `history.oldest` from `--detect` too) and that a calendar or email would fill the gap.
 
    Never say that everything runs locally or that nothing is sent to a server. You, the AI, process what you read under the same terms as any other chat.
 4. When they reply, save `~/.config/wrapped/config.md` in the format in [reference.md](reference.md). Say it takes a few minutes and that you'll open the page when it's ready. If they skip a question, carry on without asking again.
@@ -78,7 +78,7 @@ The message is two lines, plus a question if one applies:
 1. The page is open (or ready, if you couldn't open it), with its link, and the last four cards are the plan.
 2. They can ask you to change anything, and **Share this card** turns a card into an image they can copy.
 3. End with one question, only if it applies:
-   - **Claude Code keeps logs for less than a year** (`keeps_a_year: false`): explain that it deletes old chats, so next year's Wrapped would miss them, and ask whether to keep them for 400 days. Only on a yes, set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`. Never fold this into another question.
+   - **Claude Code keeps logs for less than a year** (`keeps_a_year: false`): explain that it deletes old chats and keeps only a list of what they typed, so next year's Wrapped would miss the rest, and ask whether to keep them for 400 days. Only on a yes, set `"cleanupPeriodDays": 400` in `~/.claude/settings.json`. Never fold this into another question.
    - **Otherwise, after a monthly run:** offer once to run `/wrapped` on the 1st of each month. Set it up only on a yes.
 
 Delete scratch files that hold their messages when you're done.

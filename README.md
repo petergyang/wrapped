@@ -58,7 +58,7 @@ You can also pick a year or month:
 
 Ask your agent to change anything you want, or click **Share this card** to turn a card into an image. To leave out a project or app, run `/wrapped settings`.
 
-Note: Claude Code deletes old chats after 30 days by default. Run `/wrapped` every month and it saves a short summary, so your year in review stays complete.
+Note: Claude Code deletes old chats after 30 days by default. `/wrapped` can still count the messages you typed from Claude Code's prompt history, but not details like which models you used. Run `/wrapped` every month and it saves a short summary, so your year in review stays complete.
 
 ## Private and local by default
 

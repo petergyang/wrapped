@@ -19,10 +19,12 @@ Both scripts require Python 3.9+ and zero third-party packages. Archived Codex s
 
 | Tool | Local session logs | Local memory and instructions |
 |---|---|---|
-| Claude Code | `~/.claude/projects/*/*.jsonl` | `~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md` |
+| Claude Code | `~/.claude/projects/*/*.jsonl`, `~/.claude/history.jsonl` | `~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md` |
 | Codex / ChatGPT | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/*.jsonl*` | `~/.codex/memories/**/*.md`, `~/.codex/memories_v2/*.md`, `~/.codex/AGENTS.md` |
 | Antigravity | `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
 | Gemini CLI | `~/.gemini/tmp/*/chats/*.json`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
+
+Claude Code deletes full logs after 30 days by default, but `history.jsonl` keeps what the user typed in the terminal, with the time, folder, and session. `sessions.py` uses it only for sessions whose full log is gone, and `sources.claude_code.messages_from_history` says how many messages came from it. It has no replies or models, so `models_by_sessions` covers only full logs and saved months.
 
 ## Files
 

@@ -2,7 +2,7 @@
 """Count what you did with your AI tools in a period, from the logs on this computer.
 
 Reads local logs read-only from:
-  - Claude Code (~/.claude/projects)
+  - Claude Code (~/.claude/projects, and ~/.claude/history.jsonl for chats whose logs were deleted)
   - Codex / ChatGPT (~/.codex/sessions, archived_sessions)
   - Antigravity (~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl)
   - Gemini CLI (~/.gemini/tmp/*/chats/*.json, logs.json)
@@ -53,6 +53,7 @@ BUILTIN_CMDS = {
     'add-dir', 'bug', 'feedback', 'vim', 'terminal-setup', 'ide', 'export', 'rewind', 'fast', 'effort',
     'output-style', 'statusline', 'usage', 'upgrade', 'release-notes', 'theme', 'privacy-settings', 'todos',
     'loop', 'schedule', 'review', 'security-review', 'skills', 'tasks', 'btw', 'insights',
+    'rename', 'stats', 'rate-limit-options', 'extra-usage', 'permission-mode', 'update', 'auto-mode-setup',
     'goal', 'browser', 'plan', 'grill-me', 'teamwork', 'learn', 'boost', 'swarm',
 }
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
@@ -73,6 +74,7 @@ PASTED = ' [pasted text] '
 APP_NOTE_RE = re.compile(r'<(system-reminder|artifact-view-context|widget_context_hint)\b[^>]*>.*?</\1\b[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
 AUTOMATED = ('Automation: ', 'Background (from the session that started this one)', 'Task (from the session that started this one)')  # scheduled runs and briefs written by an AI
+HISTORY_PASTE_RE = re.compile(r'\[(?:Pasted text|\.\.\.Truncated text) #\d+[^\]]*\]')  # how history.jsonl marks pasted text
 CODEX_PREAMBLE = ('# Files mentioned by the user', '# Files pasted by the user', '# In app browser')
 
 
@@ -228,6 +230,7 @@ class Reader:
         self.notes = []
         self.counters = []
         self.typed = None  # a list when --messages is used
+        self.from_history = set()  # months with messages from Claude Code's history.jsonl
 
     def inside(self, t):
         return t is not None and self.start <= t < self.end
@@ -342,7 +345,38 @@ class Reader:
             except OSError:
                 continue
         stats['read'] = self.read_all('_cc_file', todo)
+        stats['messages_from_history'] = self._cc_history({os.path.basename(f)[:-6] for f in files})
         return stats
+
+    def _cc_history(self, have_logs):
+        """Messages from history.jsonl, which outlives the full logs. Leaves out sessions that still have a log."""
+        times = collections.defaultdict(list)  # when each message in the full logs was sent
+        for key in self.seen:
+            if len(key) == 3 and key[0] == 'Claude Code' and key[2]:
+                try:
+                    times[key[2]].append(dt.datetime.fromisoformat(key[1]))
+                except ValueError:  # the (agent, session, time) key
+                    pass
+        added = 0
+        for d in claude_history():
+            sid, t, cwd = d.get('sessionId'), local(d.get('timestamp')), d.get('project') or ''
+            text = HISTORY_PASTE_RE.sub(PASTED, d['display']).strip()
+            if t is None or sid in have_logs or not text or text.startswith('!'):  # ! runs a shell command
+                continue
+            if any(abs((t - x).total_seconds()) < 5 for x in times.get(text, ())):  # a resumed chat can copy it to a new log
+                continue
+            before = len(self.seen)
+            m = SLASH_RE.match(text)
+            if m and m.group(1).split(':')[-1] in BUILTIN_CMDS:
+                continue
+            # older versions of Claude Code saved no session ID: count a day in one folder as one session
+            self.prompt('Claude Code', sid or '%s:%s' % (proj(cwd), t.strftime('%Y-%m-%d')), t, text, cwd)
+            if len(self.seen) > before:
+                added += 1
+                self.from_history.add(t.strftime('%Y-%m'))
+                if m:
+                    self.skill(t, m.group(1), cwd)
+        return added
 
     def _cc_user(self, line):
         try:
@@ -665,6 +699,21 @@ def record(how, f, start, end, tz):
     return r.events, r.notes, bool(ok)
 
 
+def claude_history():
+    """Entries in Claude Code's own list of what you typed. Claude Code doesn't delete it with the full logs."""
+    try:
+        with open(os.path.join(CLAUDE_DIR, 'history.jsonl'), encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict) and isinstance(d.get('display'), str):
+                    yield d
+    except OSError:
+        return
+
+
 # ---------------------------------------------------------------- themes
 def write_chats(path, typed):
     """The biggest chats plus an even sample of the rest, one per line, for the AI to label by topic."""
@@ -768,6 +817,19 @@ def saw_more(month, snap, live, tz_name):
         last = dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)
         moved = max(sum(x['days'].get(d, 0) for x in snap['projects'].values()) for d in (month + '-01', last.isoformat()))
     return snap.get('prompts', 0) - moved > (live['prompts'] if live else 0)
+
+
+def keep_details(snap, live):
+    """history.jsonl has no models or skills Claude picked itself, so keep the ones an earlier run saved."""
+    if not snap or snap.get('v') != live['v']:
+        return
+    for name, old in snap['projects'].items():
+        new = live['projects'].get(name)
+        if new:
+            for k, v in (old.get('models') or {}).items():
+                new['models'][k] = sorted(set(v) | set(new['models'].get(k, [])))
+            for k, v in (old.get('skills') or {}).items():
+                new['skills'][k] = max(v, new['skills'].get(k, 0))
 
 
 def save_snap(month, fb):
@@ -966,6 +1028,10 @@ def cwds_seen(start, skip=()):
                         break
         except OSError:
             continue
+    for d in claude_history():
+        t, cwd = local(d.get('timestamp')), d.get('project')
+        if t and t >= start and cwd and proj(cwd) not in skip_set:
+            out.add(cwd)
     codex_files = (
         glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
         + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl'))
@@ -1065,6 +1131,9 @@ def detect():
                 'keeps_a_year': bool(keep and keep >= 366),
                 'days_of_logs': (dt.date.today() - dt.date.fromtimestamp(times[0])).days,
             })
+        typed = [t for t in (local(d.get('timestamp')) for d in claude_history()) if t]
+        if typed:
+            info['history'] = {'messages': len(typed), 'oldest': min(typed).date().isoformat(), 'newest': max(typed).date().isoformat()}
         out['claude_code'] = info
 
     # Codex / ChatGPT
@@ -1207,6 +1276,8 @@ def main():
         if not a.no_save:
             forget_phrases(mo, skip)
         snap = load_snap(mo)
+        if live and mo in r.from_history:
+            keep_details(snap, live)
         if live and not a.no_save:
             save_snap(mo, live)
         if saw_more(mo, snap, live, tz_name):
