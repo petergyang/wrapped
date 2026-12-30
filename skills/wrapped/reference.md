@@ -19,10 +19,12 @@ Both scripts require Python 3.9+ and zero third-party packages. Archived Codex s
 
 | Tool | Local session logs | Local memory and instructions |
 |---|---|---|
-| Claude Code | `~/.claude/projects/*/*.jsonl` | `~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md` |
-| Codex / ChatGPT | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/*.jsonl*` | `~/.codex/memories/**/*.md`, `~/.codex/memories_v2/*.md`, `~/.codex/AGENTS.md` |
-| Antigravity | `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
-| Gemini CLI | `~/.gemini/tmp/*/chats/*.json`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
+| Claude Code | `~/.claude/projects/*/*.jsonl`, `~/.claude/history.jsonl` | `~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md` |
+| Codex / ChatGPT | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/*.jsonl*`, `~/.codex/history.jsonl` | `~/.codex/memories/**/*.md`, `~/.codex/memories_v2/*.md`, `~/.codex/AGENTS.md` |
+| Antigravity (app, IDE, CLI) | `~/.gemini/antigravity{,-ide,-cli}/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity{,-ide,-cli}/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
+| Gemini CLI | `~/.gemini/tmp/*/chats/*.json` and `*.jsonl`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
+
+`history.jsonl` and `logs.json` hold what the user typed in the terminal. `sessions.py` uses them only for chats whose full log is gone, and `sources.claude_code.from_history` says how many messages came from there. Those chats have no models or replies.
 
 ## Files
 
@@ -51,7 +53,7 @@ Time zone: America/Los_Angeles
 - [x] Claude Code memory (~/.claude/projects/*/memory, ~/.claude/CLAUDE.md)
 - [x] Codex logs (~/.codex/sessions)
 - [x] Codex memory (~/.codex/memories)
-- [x] Antigravity logs (~/.gemini/antigravity/brain)
+- [x] Antigravity logs (~/.gemini/antigravity, antigravity-ide, antigravity-cli)
 - [x] Gemini CLI logs (~/.gemini/tmp)
 - [x] Git commits
 - [x] Calendar (Google Calendar)

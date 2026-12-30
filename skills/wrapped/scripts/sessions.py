@@ -2,10 +2,10 @@
 """Count what you did with your AI tools in a period, from the logs on this computer.
 
 Reads local logs read-only from:
-  - Claude Code (~/.claude/projects)
-  - Codex / ChatGPT (~/.codex/sessions, archived_sessions)
-  - Antigravity (~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl)
-  - Gemini CLI (~/.gemini/tmp/*/chats/*.json, logs.json)
+  - Claude Code (~/.claude/projects, then history.jsonl for chats it already deleted)
+  - Codex / ChatGPT (~/.codex/sessions, archived_sessions, then history.jsonl for chats no longer there)
+  - Antigravity app, IDE and CLI (~/.gemini/antigravity*/brain/*/.system_generated/logs/transcript.jsonl)
+  - Gemini CLI (~/.gemini/tmp/*/chats/*.json and *.jsonl, then logs.json for chats it already deleted)
 
 Also discovers local memory and instruction files during --detect so onboarding can show
 what is installed on this computer. Nothing leaves the machine.
@@ -42,7 +42,8 @@ HOME = os.path.expanduser('~')
 CLAUDE_DIR = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(HOME, '.claude')
 CODEX_DIR = os.environ.get('CODEX_HOME') or os.path.join(HOME, '.codex')
 GEMINI_DIR = os.environ.get('GEMINI_HOME') or os.path.join(HOME, '.gemini')
-ANTIGRAVITY_DIR = os.environ.get('ANTIGRAVITY_HOME') or os.path.join(GEMINI_DIR, 'antigravity')
+ANTIGRAVITY_DIRS = [os.environ['ANTIGRAVITY_HOME']] if os.environ.get('ANTIGRAVITY_HOME') else [
+    os.path.join(GEMINI_DIR, d) for d in ('antigravity', 'antigravity-ide', 'antigravity-cli')]
 STATE = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config'), 'wrapped')
 SNAP_DIR = os.path.join(STATE, 'history', 'sessions')
 TZ = None  # home time zone, set in main(). None means this computer's time zone.
@@ -54,6 +55,9 @@ BUILTIN_CMDS = {
     'output-style', 'statusline', 'usage', 'upgrade', 'release-notes', 'theme', 'privacy-settings', 'todos',
     'loop', 'schedule', 'review', 'security-review', 'skills', 'tasks', 'btw', 'insights',
     'goal', 'browser', 'plan', 'grill-me', 'teamwork', 'learn', 'boost', 'swarm',
+    'quit', 'new', 'reset', 'continue', 'branch', 'fork', 'rename', 'color', 'copy', 'diff', 'files', 'settings', 'stats',
+    'install', 'install-github-app', 'install-slack-app', 'keybindings', 'remote-control', 'rc', 'remote-env', 'sandbox',
+    'chrome', 'desktop', 'mobile', 'voice', 'allowed-tools', 'reload-plugins', 'extra-usage', 'bashes', 'pr-comments',
 }
 TEMP_DIRS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')  # test runs and scripted agents
 NO_PROJECT = 'Chats without a project'
@@ -69,6 +73,7 @@ LONG = 100  # words. Longer messages are mostly pasted text, so --count reports 
 PASTE_RE = re.compile(r'<pasted_content\b.*?</pasted_content[^>]*>', re.S)
 CUT = 4000  # characters kept of each message in the --messages file
 PASTED = ' [pasted text] '
+PASTE_MARK_RE = re.compile(r'\[Pasted text #\d+[^\]]*\]')  # how history.jsonl shows pasted text
 # notes the app adds to a message you typed
 APP_NOTE_RE = re.compile(r'<(system-reminder|artifact-view-context|widget_context_hint)\b[^>]*>.*?</\1\b[^>]*>', re.S)
 SLASH_RE = re.compile(r'^/([\w:.-]+)(?:\s|$)')
@@ -174,6 +179,50 @@ def infer_repo_root_from_path(p):
     return None
 
 
+# ---------------------------------------------------------------- where each tool keeps its chats
+def claude_files():
+    return glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl'))
+
+
+def codex_files():
+    return (glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
+            + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*')))
+
+
+def antigravity_files():
+    return [f for d in ANTIGRAVITY_DIRS for f in glob.glob(os.path.join(d, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl'))]
+
+
+def gemini_chats():
+    return [f for ext in ('json', 'jsonl') for f in glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'chats', '*.' + ext))]
+
+
+def gemini_logs():
+    return glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'logs.json'))
+
+
+def read_history(agent):
+    """What you typed in the terminal, from a tool's own prompt history: (session, time, text, folder).
+    Claude Code and Codex keep this file after a chat's full log is gone."""
+    folder, sid, when, said = {
+        'Claude Code': (CLAUDE_DIR, 'sessionId', 'timestamp', 'display'),
+        'Codex': (CODEX_DIR, 'session_id', 'ts', 'text'),
+    }[agent]
+    try:
+        with open(os.path.join(folder, 'history.jsonl'), encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                t = local(d.get(when)) if isinstance(d, dict) else None
+                text = d.get(said) if t else None
+                if isinstance(text, str) and text.strip():
+                    yield d.get(sid) or '', t, PASTE_MARK_RE.sub(PASTED, text).strip(), d.get('project') or ''
+    except OSError:
+        return
+
+
 # ---------------------------------------------------------------- one month's bucket
 def new_bucket():
     return {
@@ -228,6 +277,8 @@ class Reader:
         self.notes = []
         self.counters = []
         self.typed = None  # a list when --messages is used
+        self.cwds = set()  # folders you worked in, for the git count
+        self.said = collections.defaultdict(list)  # when each message was typed, to spot copies
 
     def inside(self, t):
         return t is not None and self.start <= t < self.end
@@ -250,6 +301,9 @@ class Reader:
         self.seen |= keys
         if agent == 'Codex':
             self.texts.add(text)
+        self.said[(agent, ' '.join((text or '').split()))].append(t)
+        if cwd and project not in self.skip:
+            self.cwds.add(cwd)
         b = self.b[(t.strftime('%Y-%m'), project)]
         day = t.strftime('%Y-%m-%d')
         b['prompts'] += 1
@@ -315,6 +369,30 @@ class Reader:
                 getattr(self, name)(*args, **kw)
         return read
 
+    def history(self, agent, have):
+        """Add what you typed in chats whose full log is gone. `have` holds the sessions still on disk."""
+        logged = min((t for (a, _), ts in self.said.items() if a == agent for t in ts), default=None)
+        added = 0
+        for sid, t, text, cwd in read_history(agent):
+            if sid in have or (not sid and logged and t >= logged):  # old entries have no session to match
+                continue
+            m = SLASH_RE.match(text)
+            name = m.group(1) if m else None
+            if text.startswith('!') or text.lower() in ('exit', 'quit') or (name and name.split(':')[-1] in BUILTIN_CMDS):
+                continue
+            if any(abs((t - x).total_seconds()) < 60 for x in self.said.get((agent, ' '.join(text.split())), ())):
+                continue  # a forked chat that is still here holds a copy
+            before = len(self.seen)
+            self.prompt(agent, sid or 'history ' + t.strftime('%Y-%m-%d'), t, text, cwd)
+            if len(self.seen) > before:
+                added += 1
+                if name and agent == 'Claude Code':
+                    self.skill(t, name, cwd)
+        if added:
+            self.notes.append('%s: %d messages come from its prompt history because the full chats are gone. '
+                              'It covers the terminal only, with no models or replies.' % (agent, added))
+        return added
+
     # ------------------------------------------------------------ Claude Code
     def _cc_file(self, f):
         with open(f, 'rb') as fh:
@@ -330,8 +408,7 @@ class Reader:
         return True
 
     def claude(self):
-        root = os.path.join(CLAUDE_DIR, 'projects')
-        files = glob.glob(os.path.join(root, '*', '*.jsonl'))
+        files = claude_files()
         stats, todo = {'files': len(files), 'read': 0}, []
         for f in files:
             try:
@@ -342,6 +419,7 @@ class Reader:
             except OSError:
                 continue
         stats['read'] = self.read_all('_cc_file', todo)
+        stats['from_history'] = self.history('Claude Code', {os.path.basename(f)[:-6] for f in files})
         return stats
 
     def _cc_user(self, line):
@@ -400,10 +478,9 @@ class Reader:
 
     # ------------------------------------------------------------ Codex
     def codex(self):
-        files = glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
-        arch = glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
-        stats, todo = {'files': len(files) + len(arch), 'read': 0}, []
-        for f in files + arch:
+        files = codex_files()
+        stats, todo = {'files': len(files), 'read': 0}, []
+        for f in files:
             m = re.search(r'rollout-(\d{4})-(\d{2})-(\d{2})', f)
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
@@ -415,6 +492,9 @@ class Reader:
             except OSError:
                 continue
         stats['read'] = self.read_all('_cx_file', todo)
+        packed = 'zstd' in ' '.join(self.notes)  # archived chats that couldn't be opened
+        have = {m.group(1) for f in files if not (packed and f.endswith('.zst')) for m in [re.search(r'([0-9a-f-]{36})\.jsonl', f)] if m}
+        stats['from_history'] = self.history('Codex', have)
         for c in sorted(self.copies, key=lambda c: c[2]):
             if c[3] not in self.texts:
                 self.prompt(*c)
@@ -498,8 +578,7 @@ class Reader:
 
     # ------------------------------------------------------------ Antigravity
     def antigravity(self):
-        pattern = os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl')
-        files = glob.glob(pattern)
+        files = antigravity_files()
         stats = {'files': len(files), 'read': 0}
         for f in files:
             try:
@@ -537,7 +616,7 @@ class Reader:
                                 if '/skills/' in val or '/.gemini/' in val:
                                     continue  # reading a skill or its own files, not working in a project
                                 cand = infer_project_from_command(val) if k == 'CommandLine' else infer_project_from_path(val)
-                                if cand and cand not in ('skills', 'antigravity', '.gemini', 'brain'):
+                                if cand and cand not in ('skills', 'antigravity', 'antigravity-ide', 'antigravity-cli', '.gemini', 'brain'):
                                     project = cand
                                     break
                         if project:
@@ -577,63 +656,75 @@ class Reader:
 
     # ------------------------------------------------------------ Gemini CLI
     def gemini_cli(self):
-        tmp_root = os.path.join(GEMINI_DIR, 'tmp')
-        chat_files = glob.glob(os.path.join(tmp_root, '*', 'chats', '*.json'))
-        log_files = glob.glob(os.path.join(tmp_root, '*', 'logs.json'))
-        stats = {'files': len(chat_files) + len(log_files), 'read': 0}
-        covered_hashes = set()
+        chat_files, log_files = gemini_chats(), gemini_logs()
+        stats, have = {'files': len(chat_files) + len(log_files), 'read': 0}, set()
         for f in chat_files:
             try:
+                sid, msgs = self._gc_chat(f)
+                have.add(sid)
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
                     self.earlier.add('Gemini CLI')
                     continue
                 stats['read'] += 1
-                phash = os.path.basename(os.path.dirname(os.path.dirname(f)))
-                covered_hashes.add(phash)
-                sid = os.path.splitext(os.path.basename(f))[0]
-                data = json.load(open(f, encoding='utf-8', errors='replace'))
-                msgs = data.get('messages') if isinstance(data, dict) else data
-                if not isinstance(msgs, list):
-                    continue
                 for msg in msgs:
-                    if not isinstance(msg, dict):
-                        continue
                     role = (msg.get('type') or msg.get('role') or '').lower()
                     t = local(msg.get('timestamp') or msg.get('createdAt'))
                     if role == 'user':
                         c = msg.get('content') or msg.get('text') or ''
+                        if isinstance(c, dict):
+                            c = [c]
                         if isinstance(c, list):
-                            c = ' '.join(x.get('text', '') for x in c if isinstance(x, dict))
-                        text = str(c).strip()
-                        if text and not text.startswith('<'):
-                            self.prompt('Gemini CLI', sid, t, text, '', project_override='gemini-cli')
+                            c = ' '.join(x if isinstance(x, str) else x.get('text') or '' for x in c if isinstance(x, (str, dict)))
+                        self._gc_prompt(sid, t, str(c).strip())
                     elif msg.get('model'):
                         self.model(t, msg.get('model'), '', 'gc:' + sid, project_override='gemini-cli')
             except (OSError, ValueError):
                 continue
-        for f in log_files:
-            phash = os.path.basename(os.path.dirname(f))
-            if phash in covered_hashes:
-                continue
+        for f in log_files:  # what you typed, kept after the chats themselves are deleted
             try:
                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < self.start:
                     self.earlier.add('Gemini CLI')
                     continue
                 stats['read'] += 1
-                entries = json.load(open(f, encoding='utf-8', errors='replace'))
-                if not isinstance(entries, list):
-                    continue
-                for e in entries:
-                    if not isinstance(e, dict) or e.get('type') != 'user':
-                        continue
-                    t = local(e.get('timestamp'))
-                    text = str(e.get('message') or '').strip()
-                    sid = str(e.get('sessionId') or phash)
-                    if text:
-                        self.prompt('Gemini CLI', sid, t, text, '', project_override='gemini-cli')
+                with open(f, encoding='utf-8', errors='replace') as fh:
+                    entries = json.load(fh)
+                for e in entries if isinstance(entries, list) else ():
+                    if isinstance(e, dict) and e.get('type') == 'user':
+                        sid = str(e.get('sessionId') or os.path.basename(os.path.dirname(f)))
+                        if sid not in have:
+                            self._gc_prompt(sid, local(e.get('timestamp')), str(e.get('message') or '').strip())
             except (OSError, ValueError):
                 continue
         return stats
+
+    def _gc_chat(self, f):
+        """A chat's session ID and messages. Older versions save one JSON document, newer ones a line per event."""
+        with open(f, encoding='utf-8', errors='replace') as fh:
+            if f.endswith('.json'):
+                data = json.load(fh)
+                parts = [data if isinstance(data, dict) else {'messages': data}]
+            else:
+                parts = []
+                for line in fh:
+                    try:
+                        parts.append(json.loads(line))
+                    except ValueError:
+                        continue
+        sid, msgs = None, {}
+        for p in parts:
+            if not isinstance(p, dict):
+                continue
+            sid = sid or p.get('sessionId')
+            p = p['$set'] if isinstance(p.get('$set'), dict) else p
+            for m in p['messages'] if isinstance(p.get('messages'), list) else [p] if p.get('timestamp') else []:
+                if isinstance(m, dict):
+                    msgs.setdefault(m.get('id') or len(msgs), m)
+        return str(sid or os.path.splitext(os.path.basename(f))[0]), list(msgs.values())
+
+    def _gc_prompt(self, sid, t, text):
+        m = SLASH_RE.match(text)
+        if text and not text.startswith('<') and not (m and m.group(1).split(':')[-1] in BUILTIN_CMDS):
+            self.prompt('Gemini CLI', sid, t, text, '', project_override='gemini-cli')
 
 
 class Recorder(Reader):
@@ -897,7 +988,7 @@ def first_time(path):
     try:
         with open(path, encoding='utf-8', errors='replace') as fh:
             for _, line in zip(range(20), fh):
-                m = re.search(r'"timestamp":\s*"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', line)
+                m = re.search(r'"(?:timestamp|created_at)":\s*"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', line)
                 if m:
                     return dt.datetime.fromisoformat(m.group(1) + '+00:00').timestamp()
     except OSError:
@@ -953,7 +1044,7 @@ def cwds_seen(start, skip=()):
     """Working folders from recent sessions, for the git count."""
     out = set()
     skip_set = set(skip)
-    for f in glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl')):
+    for f in claude_files():
         try:
             if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
                 continue
@@ -966,11 +1057,9 @@ def cwds_seen(start, skip=()):
                         break
         except OSError:
             continue
-    codex_files = (
-        glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
-        + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl'))
-    )
-    for f in codex_files:
+    for f in codex_files():
+        if f.endswith('.zst'):
+            continue  # Reader already has these folders
         try:
             if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
                 continue
@@ -980,8 +1069,7 @@ def cwds_seen(start, skip=()):
                     out.add(m.group(1))
         except OSError:
             continue
-    ag_files = glob.glob(os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl'))
-    for f in ag_files:
+    for f in antigravity_files():
         try:
             if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < start:
                 continue
@@ -1043,13 +1131,16 @@ def detect():
     }
 
     # Claude Code
-    cc = glob.glob(os.path.join(CLAUDE_DIR, 'projects', '*', '*.jsonl'))
+    cc = claude_files()
+    cc_typed = min((t for _, t, _, _ in read_history('Claude Code')), default=None)
     cc_mems, cc_mem_total = list_md_files([os.path.join(CLAUDE_DIR, 'projects', '*', 'memory', '*.md')])
     cc_inst = os.path.join(CLAUDE_DIR, 'CLAUDE.md')
-    if cc or cc_mems or os.path.exists(cc_inst):
+    if cc or cc_typed or cc_mems or os.path.exists(cc_inst):
         info = {'installed': True, 'sessions': len(cc), 'memory_files_count': cc_mem_total, 'memory_files': cc_mems}
         if os.path.exists(cc_inst):
             info['instruction_file'] = short_path(cc_inst)
+        if cc_typed:
+            info['typed_messages_since'] = cc_typed.date().isoformat()
         if cc:
             times = sorted(first_time(f) for f in cc)
             keep = None
@@ -1068,10 +1159,7 @@ def detect():
         out['claude_code'] = info
 
     # Codex / ChatGPT
-    cx = (
-        glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
-        + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*'))
-    )
+    cx = codex_files()
     cx_mems, cx_mem_total = list_md_files([
         os.path.join(CODEX_DIR, 'memories', '*.md'),
         os.path.join(CODEX_DIR, 'memories', '**', '*.md'),
@@ -1089,24 +1177,20 @@ def detect():
         out['codex'] = info
 
     # Antigravity
-    ag = glob.glob(os.path.join(ANTIGRAVITY_DIR, 'brain', '*', '.system_generated', 'logs', 'transcript.jsonl'))
-    ag_mems, ag_mem_total = list_md_files([os.path.join(ANTIGRAVITY_DIR, 'knowledge', '**', '*.md')])
+    ag = antigravity_files()
+    ag_mems, ag_mem_total = list_md_files([os.path.join(d, 'knowledge', '**', '*.md') for d in ANTIGRAVITY_DIRS])
     gem_inst = os.path.join(GEMINI_DIR, 'GEMINI.md')
-    if ag or ag_mems or os.path.isdir(ANTIGRAVITY_DIR):
+    if ag or ag_mems or any(os.path.isdir(d) for d in ANTIGRAVITY_DIRS):
         info = {'installed': True, 'sessions': len(ag), 'memory_files_count': ag_mem_total, 'memory_files': ag_mems}
         if os.path.exists(gem_inst):
             info['instruction_file'] = short_path(gem_inst)
         if ag:
-            times = sorted(os.path.getmtime(f) for f in ag)
-            info['oldest'] = dt.date.fromtimestamp(times[0]).isoformat()
-            info['newest'] = dt.date.fromtimestamp(times[-1]).isoformat()
+            info['oldest'] = dt.date.fromtimestamp(min(first_time(f) for f in ag)).isoformat()
+            info['newest'] = dt.date.fromtimestamp(max(os.path.getmtime(f) for f in ag)).isoformat()
         out['antigravity'] = info
 
     # Gemini CLI
-    gc = (
-        glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'chats', '*.json'))
-        + glob.glob(os.path.join(GEMINI_DIR, 'tmp', '*', 'logs.json'))
-    )
+    gc = gemini_chats() + gemini_logs()
     if gc:
         times = sorted(os.path.getmtime(f) for f in gc)
         retention = '30d (default)'
@@ -1259,7 +1343,7 @@ def main():
     }
     if a.git:
         try:
-            res['git'] = git_commits(cwds_seen(start, skip), start, end, skip)
+            res['git'] = git_commits(cwds_seen(start, skip) | r.cwds, start, end, skip)
         except FileNotFoundError:
             r.notes.append("git isn't installed, so commits weren't counted.")
     print(json.dumps(res, indent=1, ensure_ascii=False))
