@@ -30,6 +30,8 @@ You need Python 3.9 or newer.
 
 ## How to use /wrapped
 
+![Three cards from my 2026 Wrapped: what I asked AI about most, a pattern I might not have noticed, and my goal for 2027](assets/wrapped-three-cards.png)
+
 Type this and answer a few questions:
 
 ```text
