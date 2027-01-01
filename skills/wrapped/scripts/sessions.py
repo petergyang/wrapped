@@ -309,8 +309,10 @@ def claude_files():
 
 
 def codex_files():
-    return (glob.glob(os.path.join(CODEX_DIR, 'sessions', '**', '*.jsonl'), recursive=True)
-            + glob.glob(os.path.join(CODEX_DIR, 'archived_sessions', '*.jsonl*')))
+    # Codex also compresses older chats in place, without archiving them.
+    return [path for folder in ('sessions', 'archived_sessions')
+            for path in glob.iglob(os.path.join(CODEX_DIR, folder, '**', '*.jsonl*'), recursive=True)
+            if path.endswith(('.jsonl', '.jsonl.zst'))]
 
 
 def antigravity_files():
@@ -622,7 +624,7 @@ class Reader:
             except OSError:
                 continue
         stats['read'] = self.read_all('_cx_file', todo)
-        packed = 'zstd' in ' '.join(self.notes)  # archived chats that couldn't be opened
+        packed = 'zstd' in ' '.join(self.notes)  # compressed chats that couldn't be opened
         have = {m.group(1) for f in files if not (packed and f.endswith('.zst')) for m in [re.search(r'([0-9a-f-]{36})\.jsonl', f)] if m}
         stats['from_history'] = self.history('Codex', have)
         for came_from, c in sorted(self.copies, key=lambda x: x[1][2]):
@@ -646,11 +648,14 @@ class Reader:
         except ImportError:
             pass
         try:
-            out = subprocess.run(['zstd', '-dc', f], capture_output=True, timeout=60).stdout
+            out = subprocess.run(['zstd', '-dc', f], capture_output=True, timeout=60, check=True).stdout
             return out.split(b'\n')
+        except subprocess.CalledProcessError:
+            self.notes.append('zstd could not decompress a Codex session. Counts may be incomplete.')
+            return None
         except (OSError, subprocess.SubprocessError):
             if 'zstd' not in ' '.join(self.notes):
-                self.notes.append('Skipped archived Codex sessions: install zstd (brew install zstd) to read them.')
+                self.notes.append('Skipped compressed Codex sessions: check that zstd is installed and working.')
             return None
 
     def _codex_file(self, lines):

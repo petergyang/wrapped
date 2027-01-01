@@ -14,14 +14,14 @@ python3 scripts/build.py data.json --check      # validate JSON only
 python3 scripts/build.py --sample --open        # build and open the Sam example page
 ```
 
-Both scripts require Python 3.9+ and zero third-party packages. Archived Codex sessions (`.jsonl.zst`) need Python 3.14+ or `zstd`; without either, they are skipped with a note.
+Both scripts require Python 3.9+ and zero third-party packages. Codex can compress chats in place or in the archive. Reading `.jsonl.zst` files requires Python 3.14+ or `zstd`. Without either, the counter skips them with a warning.
 
 ## Detected local AI tools and memory paths
 
 | Tool | Local session logs | Local memory and instructions |
 |---|---|---|
 | Claude Code | `~/.claude/projects/*/*.jsonl`, `~/.claude/history.jsonl` | `~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md` |
-| Codex / ChatGPT | `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/*.jsonl*`, `~/.codex/history.jsonl` | `~/.codex/memories/**/*.md`, `~/.codex/memories_v2/*.md`, `~/.codex/AGENTS.md` |
+| Codex / ChatGPT | `.jsonl` and `.jsonl.zst` under `~/.codex/sessions/` and `~/.codex/archived_sessions/`, then `~/.codex/history.jsonl` | `~/.codex/memories/**/*.md`, `~/.codex/memories_v2/*.md`, `~/.codex/AGENTS.md` |
 | Antigravity (app, IDE, CLI) | `~/.gemini/antigravity{,-ide,-cli}/brain/*/.system_generated/logs/transcript.jsonl` | `~/.gemini/antigravity{,-ide,-cli}/knowledge/**/*.md`, `~/.gemini/GEMINI.md` |
 | Gemini CLI | `~/.gemini/tmp/*/chats/*.json` and `*.jsonl`, `~/.gemini/tmp/*/logs.json` | `~/.gemini/GEMINI.md` |
 
